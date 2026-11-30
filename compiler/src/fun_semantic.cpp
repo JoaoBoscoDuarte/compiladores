@@ -64,27 +64,50 @@ void check_exp(const Exp& exp, const Escopo& escopo) {
         for (const auto& arg : call->args) check_exp(*arg, escopo);
         return;
     }
+    if (const Unario* un = dynamic_cast<const Unario*>(&exp)) {
+        check_exp(*un->exp, escopo);
+        return;
+    }
     // Const: nothing to check.
 }
 
 void check_bloco(const Bloco& bloco, const Escopo& escopo);
 
+// Assignment never creates a variable: the target must be a local or a
+// global variable (never a function). Used by every assignment form
+// ('=', 'op=', '++', '--').
+void check_alvo(const std::string& nome, size_t posicao, const Escopo& escopo) {
+    bool local = escopo.locais != nullptr && escopo.locais->count(nome) > 0;
+    if (local) return;
+    auto it = escopo.globais.find(nome);
+    if (it == escopo.globais.end()) {
+        fail(posicao, "atribuicao a variavel '" + nome + "' que nao foi declarada");
+    }
+    if (it->second.funcao) {
+        fail(posicao, "'" + nome + "' e uma funcao: nao pode receber atribuicao");
+    }
+}
+
 void check_cmd(const Cmd& cmd, const Escopo& escopo) {
     if (const Atrib* atrib = dynamic_cast<const Atrib*>(&cmd)) {
-        // Assignment never creates a variable: the target must be a local
-        // or a global variable (never a function).
-        bool local = escopo.locais != nullptr && escopo.locais->count(atrib->nome) > 0;
-        if (!local) {
-            auto it = escopo.globais.find(atrib->nome);
-            if (it == escopo.globais.end()) {
-                fail(atrib->posicao,
-                     "atribuicao a variavel '" + atrib->nome + "' que nao foi declarada");
-            }
-            if (it->second.funcao) {
-                fail(atrib->posicao, "'" + atrib->nome + "' e uma funcao: nao pode receber atribuicao");
-            }
-        }
+        check_alvo(atrib->nome, atrib->posicao, escopo);
         check_exp(*atrib->exp, escopo);
+        return;
+    }
+    if (const CompoundAssign* comp = dynamic_cast<const CompoundAssign*>(&cmd)) {
+        check_alvo(comp->nome, comp->posicao, escopo);
+        check_exp(*comp->exp, escopo);
+        return;
+    }
+    if (const IncDec* inc = dynamic_cast<const IncDec*>(&cmd)) {
+        check_alvo(inc->nome, inc->posicao, escopo);
+        return;
+    }
+    if (const For* loop = dynamic_cast<const For*>(&cmd)) {
+        check_cmd(*loop->init, escopo);
+        check_exp(*loop->cond, escopo);
+        check_cmd(*loop->passo, escopo);
+        check_bloco(loop->corpo, escopo);
         return;
     }
     if (const If* cond = dynamic_cast<const If*>(&cmd)) {
@@ -116,7 +139,7 @@ void check_funcao(const FunDecl& fun, const Globais& globais) {
     // A local initializer only sees the parameters and the locals declared
     // before it.
     for (const Decl& d : fun.locais) {
-        check_exp(*d.exp, escopo);
+        if (d.exp) check_exp(*d.exp, escopo); // null: "var x;" (sugar for "= 0")
         if (!locais.insert(d.nome).second) {
             fail(d.posicao, "variavel '" + d.nome + "' ja foi declarada na funcao '" + fun.nome + "'");
         }
@@ -141,7 +164,7 @@ bool check_program(const Programa& programa, SemanticError& error) {
                 globais[fun.nome] = {true, fun.params.size()};
                 check_funcao(fun, globais);
             } else {
-                check_exp(*d.var.exp, global);
+                if (d.var.exp) check_exp(*d.var.exp, global); // null: "var x;"
                 if (globais.count(d.var.nome) > 0) {
                     fail(d.var.posicao, "'" + d.var.nome + "' ja foi declarado");
                 }

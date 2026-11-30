@@ -60,14 +60,18 @@ private:
         return tokens_[pos_++];
     }
 
-    // <vardecl> ::= 'var' <id> '=' <exp> ';'
+    // <vardecl> ::= 'var' <id> ('=' <exp>)? ';'   ("var x;" is sugar for "var x = 0;")
     Decl parse_vardecl() {
         pos_++; // 'var'
         Decl decl;
         const Token& nome = expect_ident("esperava o nome da variavel apos 'var'");
         decl.nome = nome.lexema;
         decl.posicao = nome.posicao;
-        expect(TokenType::Igual, "esperava '=' apos o nome da variavel");
+        if (peek(TokenType::PontoVirgula)) {
+            pos_++; // no initializer: desugar() supplies the 0
+            return decl;
+        }
+        expect(TokenType::Igual, "esperava '=' ou ';' apos o nome da variavel");
         decl.exp = parse_exp();
         expect(TokenType::PontoVirgula, "esperava ';' apos a declaracao");
         return decl;
@@ -113,7 +117,8 @@ private:
     // (the caller decides whether it is valid, e.g. 'return' or '}').
     Bloco parse_comandos() {
         Bloco bloco;
-        while (peek(TokenType::If) || peek(TokenType::While) || peek(TokenType::Identificador)) {
+        while (peek(TokenType::If) || peek(TokenType::While) || peek(TokenType::For) ||
+               peek(TokenType::Identificador)) {
             bloco.push_back(parse_cmd());
         }
         return bloco;
@@ -130,14 +135,44 @@ private:
         return bloco;
     }
 
-    // <cmd> ::= <if> | <while> | <atrib>
+    // <simples> ::= <id> '=' <exp> | <id> ('+=' | '-=' | '*=' | '/=') <exp>
+    //             | <id> '++' | <id> '--'                  (no trailing ';')
+    // An assignment in any of its forms; used as a command (followed by ';')
+    // and in the header of 'for'.
+    std::unique_ptr<Cmd> parse_simples() {
+        const Token& nome = expect_ident("esperava o nome de uma variavel");
+        if (peek(TokenType::MaisMais) || peek(TokenType::MenosMenos)) {
+            char op = peek(TokenType::MaisMais) ? '+' : '-';
+            pos_++;
+            return std::make_unique<IncDec>(nome.lexema, nome.posicao, op);
+        }
+        if (peek(TokenType::MaisIgual) || peek(TokenType::MenosIgual) ||
+            peek(TokenType::VezesIgual) || peek(TokenType::DivIgual)) {
+            TokenType t = tokens_[pos_].tipo;
+            char op = t == TokenType::MaisIgual ? '+' : t == TokenType::MenosIgual ? '-'
+                    : t == TokenType::VezesIgual ? '*' : '/';
+            pos_++;
+            std::unique_ptr<Exp> exp = parse_exp();
+            return std::make_unique<CompoundAssign>(nome.lexema, nome.posicao, op, std::move(exp));
+        }
+        expect(TokenType::Igual, "esperava '=', um operador de atribuicao composta, '++' ou '--' apos o nome da variavel");
+        std::unique_ptr<Exp> exp = parse_exp();
+        return std::make_unique<Atrib>(nome.lexema, nome.posicao, std::move(exp));
+    }
+
+    // <cmd> ::= <if> | <while> | <for> | <simples> ';'
     std::unique_ptr<Cmd> parse_cmd() {
         if (peek(TokenType::If)) {
             pos_++;
             std::unique_ptr<Exp> cond = parse_exp();
             Bloco entao = parse_bloco();
-            expect(TokenType::Else, "esperava 'else' (o comando if exige o braco else)");
-            Bloco senao = parse_bloco();
+            // The else arm is optional ("if E { C }" is sugar for "else { }").
+            // Braces are mandatory, so there is no dangling-else ambiguity.
+            Bloco senao;
+            if (peek(TokenType::Else)) {
+                pos_++;
+                senao = parse_bloco();
+            }
             return std::make_unique<If>(std::move(cond), std::move(entao), std::move(senao));
         }
         if (peek(TokenType::While)) {
@@ -146,21 +181,55 @@ private:
             Bloco corpo = parse_bloco();
             return std::make_unique<While>(std::move(cond), std::move(corpo));
         }
-        // <atrib> ::= <id> '=' <exp> ';'
-        const Token& nome = tokens_[pos_];
-        pos_++;
-        expect(TokenType::Igual, "esperava '=' apos o nome da variavel");
-        std::unique_ptr<Exp> exp = parse_exp();
+        if (peek(TokenType::For)) {
+            // 'for' '(' <simples> ';' <exp> ';' <simples> ')' <bloco>
+            pos_++;
+            expect(TokenType::ParenEsq, "esperava '(' apos 'for'");
+            std::unique_ptr<Cmd> init = parse_simples();
+            expect(TokenType::PontoVirgula, "esperava ';' apos a inicializacao do for");
+            std::unique_ptr<Exp> cond = parse_exp();
+            expect(TokenType::PontoVirgula, "esperava ';' apos a condicao do for");
+            std::unique_ptr<Cmd> passo = parse_simples();
+            expect(TokenType::ParenDir, "esperava ')' ao fim do cabecalho do for");
+            Bloco corpo = parse_bloco();
+            return std::make_unique<For>(std::move(init), std::move(cond), std::move(passo),
+                                         std::move(corpo));
+        }
+        std::unique_ptr<Cmd> cmd = parse_simples();
         expect(TokenType::PontoVirgula, "esperava ';' apos a atribuicao");
-        return std::make_unique<Atrib>(nome.lexema, nome.posicao, std::move(exp));
+        return cmd;
     }
 
-    // <exp> ::= <exp_a> (('<' | '>' | '==') <exp_a>)*   (left-associative)
+    // <exp>  ::= <and> ('||' <and>)*                                  (lowest precedence)
+    // <and>  ::= <cmp> ('&&' <cmp>)*
+    // <cmp>  ::= <exp_a> (('<' | '>' | '<=' | '>=' | '==') <exp_a>)*   (left-associative)
     std::unique_ptr<Exp> parse_exp() {
+        std::unique_ptr<Exp> esq = parse_and();
+        while (peek(TokenType::OuOu)) {
+            pos_++;
+            std::unique_ptr<Exp> dir = parse_and();
+            esq = std::make_unique<OpBin>('|', std::move(esq), std::move(dir));
+        }
+        return esq;
+    }
+
+    std::unique_ptr<Exp> parse_and() {
+        std::unique_ptr<Exp> esq = parse_cmp();
+        while (peek(TokenType::EE)) {
+            pos_++;
+            std::unique_ptr<Exp> dir = parse_cmp();
+            esq = std::make_unique<OpBin>('&', std::move(esq), std::move(dir));
+        }
+        return esq;
+    }
+
+    std::unique_ptr<Exp> parse_cmp() {
         std::unique_ptr<Exp> esq = parse_exp_a();
-        while (peek(TokenType::Menor) || peek(TokenType::Maior) || peek(TokenType::IgualIgual)) {
+        while (peek(TokenType::Menor) || peek(TokenType::Maior) || peek(TokenType::MenorIgual) ||
+               peek(TokenType::MaiorIgual) || peek(TokenType::IgualIgual)) {
             TokenType t = tokens_[pos_].tipo;
-            char op = t == TokenType::Menor ? '<' : t == TokenType::Maior ? '>' : '=';
+            char op = t == TokenType::Menor ? '<' : t == TokenType::Maior ? '>'
+                    : t == TokenType::MenorIgual ? 'l' : t == TokenType::MaiorIgual ? 'g' : '=';
             pos_++;
             std::unique_ptr<Exp> dir = parse_exp_a();
             esq = std::make_unique<OpBin>(op, std::move(esq), std::move(dir));
@@ -181,17 +250,27 @@ private:
         return esq;
     }
 
-    // <exp_m> ::= <prim> (('*' | '/') <prim>)*
+    // <exp_m> ::= <un> (('*' | '/') <un>)*
     std::unique_ptr<Exp> parse_exp_m() {
-        std::unique_ptr<Exp> esq = parse_prim();
+        std::unique_ptr<Exp> esq = parse_unario();
         while (!at_end() && (tokens_[pos_].tipo == TokenType::Mult ||
                               tokens_[pos_].tipo == TokenType::Div)) {
             char op = tokens_[pos_].tipo == TokenType::Mult ? '*' : '/';
             pos_++;
-            std::unique_ptr<Exp> dir = parse_prim();
+            std::unique_ptr<Exp> dir = parse_unario();
             esq = std::make_unique<OpBin>(op, std::move(esq), std::move(dir));
         }
         return esq;
+    }
+
+    // <un> ::= ('-' | '!') <un> | <prim>        (highest operator precedence)
+    std::unique_ptr<Exp> parse_unario() {
+        if (peek(TokenType::Sub) || peek(TokenType::Exclama)) {
+            char op = peek(TokenType::Sub) ? '-' : '!';
+            pos_++;
+            return std::make_unique<Unario>(op, parse_unario());
+        }
+        return parse_prim();
     }
 
     // <prim> ::= <num> | <id> | '(' <exp> ')' | <fun>

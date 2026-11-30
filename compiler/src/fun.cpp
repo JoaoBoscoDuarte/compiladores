@@ -10,6 +10,7 @@
 
 #include "fun_ast.hpp"
 #include "fun_codegen.hpp"
+#include "fun_desugar.hpp"
 #include "fun_lexer.hpp"
 #include "fun_parser.hpp"
 #include "fun_semantic.hpp"
@@ -49,7 +50,7 @@ static void print_usage(const char* prog) {
     std::cerr << "Uso: " << prog << " [opcoes] <arquivo.fun>\n"
               << "Opcoes (combinaveis; sem opcoes equivale a --asm):\n"
               << "  --tokens  imprime a sequencia de tokens\n"
-              << "  --tree    imprime a arvore sintatica (variaveis globais, funcoes e o bloco main)\n"
+              << "  --tree    imprime a arvore sintatica (variaveis globais, funcoes e bloco main, apos o desacucaramento)\n"
               << "  --eval    executa o programa e imprime o valor retornado\n"
               << "  --asm     gera o assembly x86-64 em asm/<nome>.s\n";
 }
@@ -128,8 +129,12 @@ int main(int argc, char const* argv[]) {
         return 1;
     }
 
+    // Transformacoes sintaticas (acucar sintatico): daqui em diante a arvore
+    // so tem os nos do nucleo da linguagem.
+    desugar(programa);
+
     if (opt_tree) {
-        std::cout << "-- arvore --" << std::endl;
+        std::cout << "-- arvore (apos desacucaramento) --" << std::endl;
         for (const Declaracao& d : programa.declaracoes) {
             if (d.fun) {
                 d.fun->print(std::cout);

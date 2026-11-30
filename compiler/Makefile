@@ -6,7 +6,7 @@ BIN_DIR := bin
 OBJ_DIR := obj
 
 FUN_TARGET := $(BIN_DIR)/fun
-FUN_OBJS := $(OBJ_DIR)/fun.o $(OBJ_DIR)/fun_lexer.o $(OBJ_DIR)/fun_parser.o $(OBJ_DIR)/fun_semantic.o $(OBJ_DIR)/fun_codegen.o
+FUN_OBJS := $(OBJ_DIR)/fun.o $(OBJ_DIR)/fun_lexer.o $(OBJ_DIR)/fun_parser.o $(OBJ_DIR)/fun_semantic.o $(OBJ_DIR)/fun_desugar.o $(OBJ_DIR)/fun_codegen.o
 
 .PHONY: all clean
 

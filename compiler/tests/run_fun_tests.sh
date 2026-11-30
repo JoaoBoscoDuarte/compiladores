@@ -4,6 +4,8 @@
 #    printed value with the expected one (and with the interpreter's value);
 #  - invalid programs: the compiler must fail (exit 1) with the right kind of
 #    error (lexical, syntactic or semantic);
+#  - syntactic sugar (Activity 10): values, desugared-tree equality against
+#    hand-written core programs, and random sugar/core program pairs;
 #  - large and random programs are generated on the fly.
 # Run from anywhere; requires `make` first plus `as` and `ld` (x86-64 Linux).
 set -u
@@ -53,6 +55,20 @@ check_invalid() {
         fail=1
     else
         echo "ok   $file -> erro $kind rejeitado"
+    fi
+}
+
+# check_tree_eq <acucar.fun> <nucleo.fun>: a arvore (apos o desacucaramento)
+# do programa com acucar sintatico tem que ser identica a do programa
+# equivalente escrito diretamente na linguagem nucleo.
+check_tree_eq() {
+    a="$("$BIN" --tree "$1" 2>&1)"
+    b="$("$BIN" --tree "$2" 2>&1)"
+    if [ "$a" = "$b" ] && [ -n "$a" ]; then
+        echo "ok   $1 == $2 (arvore)"
+    else
+        echo "FAIL $1: arvore diferente de $2"
+        fail=1
     fi
 }
 
@@ -109,6 +125,46 @@ for t in funcao_nao_declarada var_nao_declarada arg_nao_declarado declarada_depo
          redecl_funcao redecl_global redecl_var_funcao param_repetido local_repetida local_igual_param \
          local_fora_da_funcao local_de_outra_funcao param_fora local_usada_antes global_depois \
          global_usa_propria local_usa_propria main_atrib_local_alheia; do
+    check_invalid "tests/fun_invalid_$t.fun" semantico
+done
+
+# --- Atividade 10: acucar sintatico (desacucaramento) ---
+# Cada transformacao do enunciado: compostas, <= >=, ++/--, negacao, if sem
+# else, var sem inicializacao, && || !, for.
+check_valid tests/fun_sugar_compostas.fun 201809
+check_valid tests/fun_sugar_menor_igual.fun 1011110011
+check_valid tests/fun_sugar_efeito_unica_vez.fun 83
+check_valid tests/fun_sugar_incdec.fun 1003029
+check_valid tests/fun_sugar_negacao.fun -93975810
+check_valid tests/fun_sugar_if_sem_else.fun 11111203
+check_valid tests/fun_sugar_var_sem_init.fun 1707
+check_valid tests/fun_sugar_logicos.fun 18360
+check_valid tests/fun_sugar_logicos_prec.fun 253
+check_valid tests/fun_sugar_logicos_cond.fun 103718
+check_valid tests/fun_sugar_for.fun 1248055
+check_valid tests/fun_sugar_for_cond_chamada.fun 2006
+check_valid tests/fun_sugar_primos.fun 25
+check_valid tests/fun_sugar_fatorial_mdc.fun 36288000021
+
+# Forma da arvore: com acucar == escrito a mao no nucleo.
+for t in compostas incdec comparacao negacao logicos if_sem_else var_sem_init for; do
+    check_tree_eq "tests/fun_arvore_$t.fun" "tests/fun_arvore_$t.core.fun"
+done
+
+# Erros lexicos / sintaticos / semanticos das extensoes.
+for t in e_comercial barra_vertical; do
+    check_invalid "tests/fun_invalid_$t.fun" lexico
+done
+for t in composta_sem_exp composta_sem_alvo incr_sem_ponto_virgula incr_em_atribuicao \
+         incr_em_expressao incr_constante pre_incremento for_sem_parte for_sem_chaves for_com_var \
+         for_ponto_virgula_sobrando for_cond_vazia for_sem_parenteses menor_igual_incompleto \
+         menor_atrib exclama_sozinha var_sem_nome var_numero for_palavra_chave else_sem_if; do
+    check_invalid "tests/fun_invalid_$t.fun" sintatico
+done
+for t in composta_nao_declarada incr_nao_declarada incr_funcao composta_funcao \
+         composta_rhs_nao_declarada for_init_nao_declarada for_cond_nao_declarada \
+         for_passo_nao_declarado for_corpo_nao_declarado neg_funcao_como_var \
+         logico_nao_declarada logico_nao_declarada2 local_sem_init_usada_antes; do
     check_invalid "tests/fun_invalid_$t.fun" semantico
 done
 
@@ -242,6 +298,47 @@ while [ $i -lt 40 ]; do
         fail=1
     else
         check_valid "$OUT/fun_rand$i.fun" "$expected"
+    fi
+    i=$((i + 1))
+done
+
+# Programas grandes com acucar (gerados).
+# 3001 negacoes aninhadas: - - - ... 7 -> -7
+awk 'BEGIN { printf "main { return "; for (i=0;i<3001;i++) printf "- "; print "7; }" }' > "$OUT/fun_neg_3001.fun"
+check_valid "$OUT/fun_neg_3001.fun" -7
+# 2000 incrementos, 500 decrementos e 500 "+= 2": 2000 - 500 + 1000 = 2500
+awk 'BEGIN { print "var x;\nmain {"; for (i=0;i<2000;i++) print "x++;"; for (i=0;i<500;i++) print "x--;"; for (i=0;i<500;i++) print "x += 2;"; print "return x;\n}" }' > "$OUT/fun_incdec_muitos.fun"
+check_valid "$OUT/fun_incdec_muitos.fun" 2500
+# 20 fors aninhados, 2 iteracoes cada: 2^20 = 1048576
+awk 'BEGIN { for (i=0;i<20;i++) print "var i" i ";"; print "var s;\nmain {"
+    for (i=0;i<20;i++) print "for (i" i " = 0; i" i " < 2; i" i "++) {"
+    print "s++;"; for (i=0;i<20;i++) print "}"; print "return s;\n}" }' > "$OUT/fun_for_aninhado.fun"
+check_valid "$OUT/fun_for_aninhado.fun" 1048576
+# 600 && encadeados (todos verdadeiros -> 1) e 600 || encadeados (so o ultimo verdadeiro -> 1)
+awk 'BEGIN { printf "main { return "; for (i=0;i<600;i++) printf "%d && ", 2 + i; print "1; }" }' > "$OUT/fun_e_600.fun"
+check_valid "$OUT/fun_e_600.fun" 1
+awk 'BEGIN { printf "main { return "; for (i=0;i<600;i++) printf "0 || "; print "5; }" }' > "$OUT/fun_ou_600.fun"
+check_valid "$OUT/fun_ou_600.fun" 1
+# 300 ifs sem else em sequencia: cada um so vale quando x == i
+awk 'BEGIN { print "var x;\nmain {"; for (i=0;i<300;i++) print "if x == " i " { x++; }"; print "return x;\n}" }' > "$OUT/fun_if_sem_else_300.fun"
+check_valid "$OUT/fun_if_sem_else_300.fun" 300
+
+# Programas aleatorios PAREADOS (tests/gen_par.awk): o mesmo programa escrito
+# com acucar sintatico e so com a linguagem nucleo (formulas do enunciado
+# onde valem). Os dois, no assembly e no interpretador, tem que dar o mesmo
+# valor: um oraculo independente do desugar.
+i=0
+while [ $i -lt 40 ]; do
+    S="$OUT/fun_par$i.fun"; C="$OUT/fun_par$i.core.fun"
+    rm -f "$S" "$C"
+    awk -v seed=$i -v fs="$S" -v fc="$C" -f tests/gen_par.awk
+    expected="$(timeout 20 "$BIN" --eval "$C" 2>/dev/null | tail -1)"
+    if [ -z "$expected" ]; then
+        echo "FAIL $C: interpretador nao produziu valor"
+        fail=1
+    else
+        check_valid "$C" "$expected"
+        check_valid "$S" "$expected"
     fi
     i=$((i + 1))
 done

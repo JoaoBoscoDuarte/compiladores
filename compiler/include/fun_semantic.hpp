@@ -17,7 +17,9 @@ struct SemanticError {
 // referring to a function declared later (mutual recursion) is rejected.
 // Each function body is checked with a local table (parameters + local
 // variables, which hide globals with the same name) in front of the global
-// one. Returns true if everything resolves, false on the first error found
+// one. The syntactic-sugar nodes (compound assignment, ++/--, for, unary
+// operators, ...) are checked as they are written, before desugar() runs.
+// Returns true if everything resolves, false on the first error found
 // (error filled in).
 bool check_program(const Programa& programa, SemanticError& error);
 

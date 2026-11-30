@@ -28,7 +28,20 @@ enum class TokenType {
     Return,
     Fun,
     Var,
-    Main
+    Main,
+    For,
+    // Tokens of the syntactic-sugar extensions (Activity 10)
+    MaisIgual,   // +=
+    MenosIgual,  // -=
+    VezesIgual,  // *=
+    DivIgual,    // /=
+    MaisMais,    // ++
+    MenosMenos,  // --
+    MenorIgual,  // <=
+    MaiorIgual,  // >=
+    EE,          // &&
+    OuOu,        // ||
+    Exclama      // !
 };
 
 struct Token {

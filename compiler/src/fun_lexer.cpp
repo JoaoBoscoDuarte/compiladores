@@ -26,6 +26,18 @@ std::string token_type_name(TokenType tipo) {
         case TokenType::Fun:           return "Fun";
         case TokenType::Var:           return "Var";
         case TokenType::Main:          return "Main";
+        case TokenType::For:           return "For";
+        case TokenType::MaisIgual:     return "MaisIgual";
+        case TokenType::MenosIgual:    return "MenosIgual";
+        case TokenType::VezesIgual:    return "VezesIgual";
+        case TokenType::DivIgual:      return "DivIgual";
+        case TokenType::MaisMais:      return "MaisMais";
+        case TokenType::MenosMenos:    return "MenosMenos";
+        case TokenType::MenorIgual:    return "MenorIgual";
+        case TokenType::MaiorIgual:    return "MaiorIgual";
+        case TokenType::EE:            return "EE";
+        case TokenType::OuOu:          return "OuOu";
+        case TokenType::Exclama:       return "Exclama";
     }
     return "?";
 }
@@ -87,15 +99,35 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
             else if (lexema == "fun") tipo = TokenType::Fun;
             else if (lexema == "var") tipo = TokenType::Var;
             else if (lexema == "main") tipo = TokenType::Main;
+            else if (lexema == "for") tipo = TokenType::For;
             tokens.push_back({tipo, lexema, start});
             continue;
         }
 
-        // '=' followed by another '=' is the equality operator.
-        if (c == '=' && i + 1 < n && source[i + 1] == '=') {
-            tokens.push_back({TokenType::IgualIgual, "==", i});
-            i += 2;
-            continue;
+        // Two-character operators (maximal munch): '==' is equality, the
+        // others belong to the syntactic-sugar extensions. A lone '&' or '|'
+        // is still a lexical error.
+        if (i + 1 < n) {
+            char d = source[i + 1];
+            TokenType dois = TokenType::Igual; // placeholder, only used when matched
+            bool achou = true;
+            if (c == '=' && d == '=') dois = TokenType::IgualIgual;
+            else if (c == '+' && d == '=') dois = TokenType::MaisIgual;
+            else if (c == '-' && d == '=') dois = TokenType::MenosIgual;
+            else if (c == '*' && d == '=') dois = TokenType::VezesIgual;
+            else if (c == '/' && d == '=') dois = TokenType::DivIgual;
+            else if (c == '+' && d == '+') dois = TokenType::MaisMais;
+            else if (c == '-' && d == '-') dois = TokenType::MenosMenos;
+            else if (c == '<' && d == '=') dois = TokenType::MenorIgual;
+            else if (c == '>' && d == '=') dois = TokenType::MaiorIgual;
+            else if (c == '&' && d == '&') dois = TokenType::EE;
+            else if (c == '|' && d == '|') dois = TokenType::OuOu;
+            else achou = false;
+            if (achou) {
+                tokens.push_back({dois, source.substr(i, 2), i});
+                i += 2;
+                continue;
+            }
         }
 
         TokenType tipo;
@@ -111,6 +143,7 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
             case '*': tipo = TokenType::Mult; break;
             case '/': tipo = TokenType::Div; break;
             case ';': tipo = TokenType::PontoVirgula; break;
+            case '!': tipo = TokenType::Exclama; break;
             case ',': tipo = TokenType::Virgula; break;
             case '=': tipo = TokenType::Igual; break;
             default:

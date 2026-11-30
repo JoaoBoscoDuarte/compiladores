@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -70,7 +71,10 @@ public:
 
 class OpBin : public Exp {
 public:
-    char op; // '+', '-', '*', '/', '<', '>' or '=' (the '==' comparison)
+    // Core operators: '+', '-', '*', '/', '<', '>' and '=' (the '==' comparison).
+    // Syntactic-sugar operators, rewritten by desugar() before evaluation or
+    // code generation: 'l' ('<='), 'g' ('>='), '&' ('&&') and '|' ('||').
+    char op;
     std::unique_ptr<Exp> esq;
     std::unique_ptr<Exp> dir;
 
@@ -102,13 +106,33 @@ public:
             case '>': return a > b;
             case '=': return a == b;
         }
-        return 0; // unreachable, op is validated by the parser
+        // 'l', 'g', '&' and '|' never get here: desugar() removed them.
+        throw std::logic_error("operador de acucar sintatico nao desacucarado");
     }
 
     std::string to_string() const override {
-        std::string simbolo = (op == '=') ? "==" : std::string(1, op);
+        std::string simbolo = std::string(1, op);
+        if (op == '=') simbolo = "==";
+        else if (op == 'l') simbolo = "<=";
+        else if (op == 'g') simbolo = ">=";
+        else if (op == '&') simbolo = "&&";
+        else if (op == '|') simbolo = "||";
         return "(" + esq->to_string() + " " + simbolo + " " + dir->to_string() + ")";
     }
+};
+
+// Unary operator (syntactic sugar): '-' (negation) or '!' (logical not).
+// Rewritten by desugar() into '0 - A' and 'A == 0'.
+class Unario : public Exp {
+public:
+    char op; // '-' or '!'
+    std::unique_ptr<Exp> exp;
+    Unario(char op_, std::unique_ptr<Exp> exp_) : op(op_), exp(std::move(exp_)) {}
+
+    long long eval(Ctx&) const override {
+        throw std::logic_error("operador unario nao desacucarado");
+    }
+    std::string to_string() const override { return std::string(1, op) + exp->to_string(); }
 };
 
 // <fun> ::= <id> '(' <params>? ')'  (a call; defined below, needs FunDecl)
@@ -199,7 +223,55 @@ public:
     }
 };
 
-// <vardecl> ::= 'var' <id> '=' <exp> ';'  (global or local to a function)
+// Syntactic-sugar commands. They only exist between parsing and desugar():
+// the interpreter and the code generator never see them.
+
+// <id> op= <exp> ';'   (op is '+', '-', '*' or '/')  ->  id = id op (exp);
+class CompoundAssign : public Cmd {
+public:
+    std::string nome;
+    size_t posicao;
+    char op;
+    std::unique_ptr<Exp> exp;
+    CompoundAssign(std::string nome_, size_t posicao_, char op_, std::unique_ptr<Exp> exp_)
+        : nome(std::move(nome_)), posicao(posicao_), op(op_), exp(std::move(exp_)) {}
+
+    void exec(Ctx&) const override { throw std::logic_error("atribuicao composta nao desacucarada"); }
+    void print(std::ostream&, int) const override {
+        throw std::logic_error("atribuicao composta nao desacucarada");
+    }
+};
+
+// <id> '++' ';'  /  <id> '--' ';'   ->  id = id + 1;  /  id = id - 1;
+class IncDec : public Cmd {
+public:
+    std::string nome;
+    size_t posicao;
+    char op; // '+' or '-'
+    IncDec(std::string nome_, size_t posicao_, char op_)
+        : nome(std::move(nome_)), posicao(posicao_), op(op_) {}
+
+    void exec(Ctx&) const override { throw std::logic_error("incremento nao desacucarado"); }
+    void print(std::ostream&, int) const override { throw std::logic_error("incremento nao desacucarado"); }
+};
+
+// 'for' '(' I ';' E ';' P ')' '{' C '}'   ->   I; while E { C P }
+// (I and P are simple assignments: '=', 'op=', '++' or '--')
+class For : public Cmd {
+public:
+    std::unique_ptr<Cmd> init;
+    std::unique_ptr<Exp> cond;
+    std::unique_ptr<Cmd> passo;
+    Bloco corpo;
+    For(std::unique_ptr<Cmd> i, std::unique_ptr<Exp> c, std::unique_ptr<Cmd> p, Bloco b)
+        : init(std::move(i)), cond(std::move(c)), passo(std::move(p)), corpo(std::move(b)) {}
+
+    void exec(Ctx&) const override { throw std::logic_error("for nao desacucarado"); }
+    void print(std::ostream&, int) const override { throw std::logic_error("for nao desacucarado"); }
+};
+
+// <vardecl> ::= 'var' <id> ('=' <exp>)? ';'  (global or local to a function)
+// `exp` is null for "var x;" until desugar() turns it into "var x = 0;".
 struct Decl {
     std::string nome;
     size_t posicao; // offset of the declared name
