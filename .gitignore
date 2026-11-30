@@ -21,6 +21,9 @@ atv8/asm
 atv9/bin
 atv9/obj
 atv9/asm
+atv10/bin
+atv10/obj
+atv10/asm
 *.zip
 atv3/asm/*.o
 atv3/asm/expr1

@@ -12,3 +12,4 @@ pasta `atvN/` contém apenas o necessário para a entrega daquela atividade.
 - [`atv7/`](atv7) — Atividade 7: EV, variáveis com análise semântica e tabela de símbolos (autocontido).
 - [`atv8/`](atv8) — Atividade 8: Cmd, comandos `if`/`while`/atribuição e comparações (autocontido).
 - [`atv9/`](atv9) — Atividade 9: Fun, funções com parâmetros, variáveis locais e recursão (autocontido).
+- [`atv10/`](atv10) — Atividade 10: extensões como açúcar sintático (`+=`, `++`, `<=`, `-`, `&&`, `for`, ...) sobre Fun (autocontido).
