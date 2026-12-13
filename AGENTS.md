@@ -1,99 +1,96 @@
 # AGENTS.md
 
 Guia para agentes de IA (e humanos) trabalhando neste repositório. É o
-projeto da disciplina de Construção de Compiladores: um compilador para a
-linguagem EC1 (Expressões Constantes 1), construído de forma incremental,
-uma atividade por vez.
+projeto da disciplina de Construção de Compiladores: um compilador em C++17
+para x86-64/Linux, construído de forma incremental, uma atividade por vez
+(EC1 → EC2 → EV → Cmd → Fun → Fun com açúcar sintático → Fun com arrays).
 
 ## Estrutura (leia antes de tocar em qualquer pasta)
 
 - `compiler/` — **o compilador atual, sempre atualizado**. Reúne o estado
-  mais recente de todas as atividades já concluídas. É o que vale pra
-  entregas tipo "Marco" (checkpoints que avaliam o projeto acumulado) e pra
-  seguir desenvolvendo as próximas atividades. Tem seu próprio
-  `README.md`/`Makefile` com instruções de build e execução — leia-os em
-  vez de assumir.
-- `atvN/` (`atv2`, `atv3`, `atv4`, `atv5`, ...) — **cópias autocontidas da
-  entrega de cada atividade**, no estado em que foram submetidas. Cada uma
-  tem seu próprio `README.md`/`Makefile`/`docs/<enunciado>.pdf`. São
-  registro histórico — só edite uma `atvN/` já entregue se for pra
-  corrigir um erro real nela (como aconteceu uma vez, ver "Build e teste
-  sempre" abaixo), não pra adicionar funcionalidade nova.
-- Raiz: `README.md` lista as pastas; `.gitignore` cobre os artefatos de
-  build (`bin/`, `obj/`, `asm/`) de cada pasta — ao adicionar uma `atvN/`
-  nova, adicione as três linhas correspondentes lá.
+  mais recente de todas as atividades concluídas (hoje: linguagem Fun com
+  açúcar sintático e arrays, binário `bin/fun`). É o que vale para entregas
+  tipo "Marco" e a base das próximas atividades. Tem `README.md`/`Makefile`
+  próprios — leia-os em vez de assumir.
+- `atvN/` (`atv2` ... `atv10`) — **cópias autocontidas da entrega de cada
+  atividade**, no estado em que foram submetidas (`README.md`, `Makefile`,
+  `docs/<enunciado>.pdf`). São registro histórico: só edite uma `atvN/` já
+  entregue para corrigir um erro real nela, nunca para adicionar
+  funcionalidade.
+- `projeto-final/` — entrega do Projeto Final (arrays de inteiros), autocontida
+  como as `atvN/`; `compiler/` tem o mesmo código.
+- `docs/` — material de apoio que **não** faz parte de nenhuma entrega
+  (`ROTEIRO-APRESENTACAO.md`: roteiro da apresentação do projeto final;
+  `exemplos/`: programas `.fun` de demonstração, todos conferidos).
+- Raiz: `README.md` lista as pastas; `.gitignore` cobre os artefatos de build
+  (`bin/`, `obj/`, `asm/`) de cada pasta e os `*.zip` — ao adicionar uma pasta
+  de entrega nova, adicione as três linhas correspondentes lá.
 
 ## Fluxo ao terminar uma atividade nova
 
-Quando uma `atvN/` nova for concluída, ela deve ser **consolidada em
-`compiler/`** — não existe passo automático pra isso, é trabalho manual:
-
-1. Compare `atvN/include` e `atvN/src` com o que já existe em `compiler/`
-   pra identificar o que é novo ou mudou.
-2. Copie/mescle os arquivos novos para `compiler/include` e `compiler/src`,
-   mantendo os nomes com prefixo da linguagem (ver convenção abaixo).
-3. Atualize `compiler/Makefile` (novo `.o` na lista de objetos do binário
-   certo) e `compiler/README.md` (capacidades novas, flags novas, etc).
-4. **Rebuilde e rode os testes de `compiler/` inteiro antes de dar
-   qualquer coisa como pronta** — ver seção seguinte.
-5. Se a atividade nova tornar uma linguagem/binário anterior irrelevante
-   pro escopo atual (ex: um Marco que só cobre certas atividades), é
-   válido remover esse binário de `compiler/` — mas isso é uma decisão do
-   usuário, não assuma sozinho.
+1. Crie a pasta `atvN/` como cópia autocontida de `compiler/` (sem
+   `bin/ obj/ asm/`) e implemente a atividade nela, com o PDF do enunciado em
+   `docs/` e um `README.md` sucinto com os 5 itens que o professor exige:
+   como compilar, como executar, como rodar os testes, grupo, uso de LLM.
+2. **Consolide em `compiler/`**: copie `include/`, `src/`, `tests/` e
+   `x86-64-linux/`, atualize o `Makefile` (novo `.o` na lista) e o
+   `README.md`. Confirme com `diff -r` que `atvN/` e `compiler/` têm o mesmo
+   código.
+3. `make clean && make` e o script de testes de **ambas** as pastas, sem
+   warnings, antes de dar qualquer coisa como pronta.
+4. Zip da entrega (não há `zip` na máquina): na raiz, `python3 -m zipfile -c
+   atvN.zip atvN`; confira com `unzip -t`, extraia numa pasta limpa, `diff -r`
+   com a original, `make` e testes na cópia extraída. Sem `bin/ obj/ asm/`.
+5. Remover binário/linguagem anterior de `compiler/` é decisão do usuário.
 
 ## Build e teste sempre, nunca só "ler o código"
 
-Cada pasta (`compiler/`, `atvN/`) tem seu próprio `make` e script de teste
-(`tests/run_*.sh` ou `tests/*.ec1` + script). Depois de qualquer mudança em
-`include/`, `src/` ou `tests/`, rode `make clean && make` e o script de
-teste da pasta antes de considerar a mudança concluída — **não confie só
-em inspeção visual do conteúdo dos arquivos**.
+Depois de qualquer mudança em `include/`, `src/` ou `tests/`, rode
+`make clean && make` e `tests/run_fun_tests.sh` da pasta. Já aconteceu de uma
+entrega (`atv5/`) ter conteúdo trocado entre arquivos e não compilar — só
+`make` revela isso.
 
-Isso não é regra genérica de boa prática: já aconteceu nesse repo uma
-entrega (`atv5/`) cujo conteúdo de `include/`, `src/` e `tests/` tinha sido
-trocado entre arquivos (nome certo, conteúdo errado) — o projeto
-simplesmente não compilava, e isso só ficou óbvio rodando `make`. Rodar
-antes e depois de editar é a única forma barata de pegar isso cedo.
+Limitação conhecida (pré-existente, não é bug do compilador): os testes
+aleatórios de `atv5/` podem acusar falha por divisão por zero nas amostras
+(corrigido a partir de `atv6/`); a entrega antiga não foi alterada.
 
-## Convenções da linguagem EC1
+## A linguagem Fun (arquivos `fun_*`)
 
-- Gramática: `<expressao> ::= <num> | '(' <exp> <op> <exp> ')'`, sem
-  precedência (tudo entre parênteses). Ver `docs/CC-Atividade0N*.pdf` de
-  cada atividade pro enunciado original.
-- Arquivos da linguagem EC1 usam prefixo `ec1_` (`ec1_ast.hpp`,
-  `ec1_lexer.*`, `ec1_parser.*`, `ec1_codegen.*`) justamente pra poder
-  conviver em `compiler/src`/`compiler/include` com arquivos de outras
-  linguagens da disciplina sem colidir nome (ex: `parser.cpp` genérico de
-  uma atividade anterior). Siga o padrão ao adicionar uma etapa nova.
-- Geração de código usa esquema de tradução com pilha (`push`/`pop` em
-  `%rax`/`%rbx`, `%rdx` só na divisão) — ver comentários em
-  `*_codegen.cpp` antes de alterar.
-- **Limitação conhecida, não é bug**: a linguagem não define comportamento
-  de divisão por zero. O interpretador (`eval()`) e o assembly gerado
-  (`idiv`) ambos têm comportamento indefinido/crash (`SIGFPE`) nesse caso —
-  isso é esperado e documentado nos READMEs, não precisa de correção a
-  menos que o enunciado de uma atividade futura passe a exigir.
+Pipeline: `fun_lexer` → `fun_parser` (AST com nós de açúcar) → `fun_semantic`
+(tabelas de símbolos) → `fun_desugar` (reescreve a árvore para o núcleo) →
+`--tree` / `--eval` (interpretador, métodos `eval`/`exec` da AST) / `--asm`
+(`fun_codegen`). `src/fun.cpp` é o driver. Convenções:
+
+- Arquivos de cada linguagem têm prefixo (`ec1_`, `fun_`) para conviver em
+  `compiler/` sem colidir nomes. Siga o padrão ao criar uma etapa nova.
+- Geração de código: resultado em `%rax`, temporários na pilha, nenhum
+  registrador vivo através de chamadas. Rótulos `fun_<nome>` / `var_<nome>`
+  (nunca colidem com o runtime); `Lfalso/Lfim/Linicio<n>` com contador único.
+- Interpretador e assembly têm que dar o mesmo resultado, inclusive na ordem
+  de avaliação (argumentos da direita para a esquerda; `< > ==` avaliam o
+  operando direito primeiro) e no erro de limites de array (código 2).
+  Divisão por zero é indefinida (SIGFPE) nos dois, documentado.
+- Identificadores: letra seguida de letras/dígitos (sem `_`). Não há comentários
+  nem `else if`, `!=`, `%`, `return` dentro de `if`/`while`/`for`.
+- Testes: `tests/run_fun_tests.sh` (valor esperado × assembly × interpretador;
+  `check_invalid` para erros por categoria; `check_limite` para erro de limites;
+  `check_tree_eq` compara a árvore desaçucarada com o programa equivalente
+  escrito no núcleo; programas grandes e aleatórios gerados na hora por
+  `gen_par.awk` e `gen_arr.awk`).
 
 ## Git e autoria
 
-- **Nunca** adicione trailers `Co-Authored-By: Claude` ou links de sessão
-  nos commits deste repo — o usuário pediu explicitamente para não
-  aparecer Claude como colaborador/coautor. Autor e committer do commit
-  devem ser a identidade do aluno configurada localmente (`git config
-  user.name`/`user.email` já aponta pra isso neste checkout; se for um
-  checkout novo, configure antes do primeiro commit).
-- Peça confirmação antes de dar merge/push em `main` — o fluxo normal é
-  trabalhar num branch e só levar pra `main` quando combinado (já
-  aconteceu de um merge parcial via PR deixar `main` desatualizado em
-  relação ao branch; sempre confira `git log --oneline --graph --all`
-  depois de qualquer PR/merge pra garantir que não sobrou nada pra trás).
+- **Nunca** adicione `Co-Authored-By: Claude`, `Claude-Session:` nem
+  "Generated with Claude Code" em commits/PRs deste repo (repositório
+  acadêmico). Autor e committer são a identidade do aluno (`git config
+  user.name`/`user.email`; confira antes de commitar).
+- Peça confirmação antes de dar merge/push em `main`; confira `git log
+  --oneline --graph --all` depois de qualquer merge.
 
-## Avaliações "Marco"
+## Avaliações "Marco" e apresentação
 
-O professor usa checkpoints chamados "Marco N", cada um cobrindo um
-subconjunto das atividades (ex: Marco 1 = Atividades 4 e 5) e exigindo um
-vídeo curto (~5min) explicando conceitos + código + processo de
-desenvolvimento — não exige nada sobre estrutura de pastas/arquivos. Se
-pedirem ajuda com um Marco novo, primeiro leia o PDF do marco em anexo
-(geralmente carregado na conversa, não fica no repo) pra saber exatamente
-o escopo e os critérios antes de montar qualquer material de apresentação.
+O professor usa checkpoints chamados "Marco N" (vídeo curto explicando
+conceitos, código e processo) e, no fim, uma apresentação do Projeto Final.
+Não exigem estrutura de pastas específica. O PDF do Marco geralmente é carregado
+na conversa, não fica no repo — leia-o antes de montar material. O roteiro da
+apresentação do Projeto Final está em `docs/ROTEIRO-APRESENTACAO.md`.
