@@ -24,6 +24,9 @@ atv9/asm
 atv10/bin
 atv10/obj
 atv10/asm
+projeto-final/bin
+projeto-final/obj
+projeto-final/asm
 *.zip
 atv3/asm/*.o
 atv3/asm/expr1

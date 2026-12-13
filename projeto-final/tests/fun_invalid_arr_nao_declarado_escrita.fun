@@ -1,0 +1,1 @@
+main { a[0] = 1; return 0; }
