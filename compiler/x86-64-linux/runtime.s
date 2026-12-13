@@ -58,6 +58,21 @@ sair:
   xor %rdi, %rdi    # codigo de saida (0)
   syscall
 
+# acesso a array fora dos limites: mensagem em stderr e saida com codigo 2
+erro_limite:
+  mov $1, %rax            # sys_write
+  mov $2, %rdi            # stderr
+  mov $msg_limite, %rsi
+  mov $msg_limite_len, %rdx
+  syscall
+  mov $60, %rax           # sys_exit
+  mov $2, %rdi
+  syscall
+
+  .section .rodata
+msg_limite:
+  .ascii "Erro de execucao: indice de array fora dos limites\n"
+  .equ msg_limite_len, . - msg_limite
 
   .section .bss
   .lcomm buffer, 21

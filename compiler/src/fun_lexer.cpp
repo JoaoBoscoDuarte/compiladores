@@ -38,6 +38,8 @@ std::string token_type_name(TokenType tipo) {
         case TokenType::EE:            return "EE";
         case TokenType::OuOu:          return "OuOu";
         case TokenType::Exclama:       return "Exclama";
+        case TokenType::ColcheteEsq:   return "ColcheteEsq";
+        case TokenType::ColcheteDir:   return "ColcheteDir";
     }
     return "?";
 }
@@ -144,6 +146,8 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
             case '/': tipo = TokenType::Div; break;
             case ';': tipo = TokenType::PontoVirgula; break;
             case '!': tipo = TokenType::Exclama; break;
+            case '[': tipo = TokenType::ColcheteEsq; break;
+            case ']': tipo = TokenType::ColcheteDir; break;
             case ',': tipo = TokenType::Virgula; break;
             case '=': tipo = TokenType::Igual; break;
             default:

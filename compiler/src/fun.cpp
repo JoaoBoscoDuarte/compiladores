@@ -139,7 +139,7 @@ int main(int argc, char const* argv[]) {
             if (d.fun) {
                 d.fun->print(std::cout);
             } else {
-                std::cout << "var " << d.var.nome << " = " << d.var.exp->to_string() << ";" << std::endl;
+                std::cout << d.var.to_string() << std::endl;
             }
         }
         std::cout << "main {" << std::endl;
@@ -159,14 +159,23 @@ int main(int argc, char const* argv[]) {
                 if (d.fun) funcs[d.fun->nome] = d.fun.get();
             }
             Env globais;
-            Ctx ctx{funcs, globais, nullptr};
+            Arrs arr_globais;
+            Ctx ctx{funcs, globais, nullptr, arr_globais, nullptr};
             for (const Declaracao& d : programa.declaracoes) {
-                if (!d.fun) ctx.set(d.var.nome, d.var.exp->eval(ctx));
+                if (d.fun) continue;
+                if (d.var.array()) {
+                    arr_globais[d.var.nome].assign(static_cast<size_t>(d.var.tam), 0);
+                } else {
+                    ctx.set(d.var.nome, d.var.exp->eval(ctx));
+                }
             }
             for (const auto& cmd : programa.comandos) {
                 cmd->exec(ctx);
             }
             std::cout << programa.exp_final->eval(ctx) << std::endl;
+        } catch (const ErroLimite& e) {
+            std::cerr << "Erro de execucao: " << e.what() << std::endl;
+            return 2; // same exit status as the generated code
         } catch (const std::runtime_error& e) {
             std::cerr << "Erro de execucao: " << e.what() << std::endl;
             return 1;

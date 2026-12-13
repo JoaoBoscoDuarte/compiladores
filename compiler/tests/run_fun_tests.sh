@@ -6,6 +6,9 @@
 #    error (lexical, syntactic or semantic);
 #  - syntactic sugar (Activity 10): values, desugared-tree equality against
 #    hand-written core programs, and random sugar/core program pairs;
+#  - arrays (Projeto Final): values, run-time bounds errors (exit status 2 in
+#    the assembly and in the interpreter), compile-time errors, large and
+#    random programs;
 #  - large and random programs are generated on the fly.
 # Run from anywhere; requires `make` first plus `as` and `ld` (x86-64 Linux).
 set -u
@@ -55,6 +58,25 @@ check_invalid() {
         fail=1
     else
         echo "ok   $file -> erro $kind rejeitado"
+    fi
+}
+
+# check_limite <file>: acesso a array fora dos limites em tempo de execucao.
+# O assembly e o interpretador terminam com codigo 2 e mensagem em stderr.
+check_limite() {
+    file="$1"
+    name="$(basename "$file" .fun)"
+    "$BIN" "$file" >/dev/null || { echo "FAIL $file: nao compilou"; fail=1; return; }
+    as --64 -o "$OUT/$name.o" "$OUT/$name.s" && ld -o "$OUT/$name" "$OUT/$name.o" || { echo "FAIL $file: montagem"; fail=1; return; }
+    msg_asm="$(timeout 20 "$OUT/$name" 2>&1 >/dev/null)"; st_asm=$?
+    msg_int="$(timeout 20 "$BIN" --eval "$file" 2>&1 >/dev/null)"; st_int=$?
+    case "$msg_asm" in *"fora dos limites"*) ok_asm=1 ;; *) ok_asm=0 ;; esac
+    case "$msg_int" in *"fora dos limites"*) ok_int=1 ;; *) ok_int=0 ;; esac
+    if [ $st_asm -ne 2 ] || [ $st_int -ne 2 ] || [ $ok_asm -ne 1 ] || [ $ok_int -ne 1 ]; then
+        echo "FAIL $file: asm=$st_asm ('$msg_asm') interpretador=$st_int ('$msg_int'); esperava codigo 2 e 'fora dos limites'"
+        fail=1
+    else
+        echo "ok   $file -> erro de limites (codigo 2)"
     fi
 }
 
@@ -339,6 +361,74 @@ while [ $i -lt 40 ]; do
     else
         check_valid "$C" "$expected"
         check_valid "$S" "$expected"
+    fi
+    i=$((i + 1))
+done
+
+# --- Projeto Final: arrays de inteiros ---
+# var a[N]; (global ou local), a[i] como expressao e a[i] = e; como comando,
+# com verificacao de limites em tempo de execucao.
+check_valid tests/fun_arr_basico.fun 285081
+check_valid tests/fun_arr_local.fun 36108
+check_valid tests/fun_arr_zerado.fun 750
+check_valid tests/fun_arr_recursao.fun 165
+check_valid tests/fun_arr_crivo.fun 168
+check_valid tests/fun_arr_bubble.fun 550730
+check_valid tests/fun_arr_fib_memo.fun 2880067194370816120
+check_valid tests/fun_arr_indice_array.fun 104523
+check_valid tests/fun_arr_sombra.fun 305013
+check_valid tests/fun_arr_param_apos_locais.fun 99457
+check_valid tests/fun_arr_ordem.fun 10000110
+check_valid tests/fun_arr_acucar.fun 1202
+check_valid tests/fun_arr_tam1.fun 48
+check_valid tests/fun_arr_matriz.fun 3825
+check_valid tests/fun_arr_ultimo.fun 691
+
+# Acesso fora dos limites (indice = tamanho, negativo, calculado, em funcao).
+for t in leitura_igual escrita_igual negativo_var negativo_escrita local em_funcao_profunda \
+         indice_calculado escrita_antes_valor; do
+    check_limite "tests/fun_arr_erro_$t.fun"
+done
+
+# Erros sintaticos e semanticos dos arrays.
+for t in composta_elemento incdec_elemento inicializador tamanho_variavel tamanho_vazio \
+         sem_fecha_decl sem_ponto_virgula indice_vazio sem_fecha colchete_sobrando \
+         colchete_sozinho atrib_sem_valor atrib_sem_igual tamanho_negativo array_param \
+         var_apos_comando_array; do
+    check_invalid "tests/fun_invalid_arr_$t.fun" sintatico
+done
+for t in const_fora const_negativa const_escrita_fora tamanho_zero tamanho_grande \
+         local_tamanho_zero escalar_indexado escalar_indexado_escrita param_indexado sem_indice \
+         atribuicao_array array_como_argumento nao_declarado nao_declarado_escrita \
+         funcao_indexada funcao_indexada_escrita redeclarado redeclarado_escalar local_redeclarado \
+         local_param incdec_array composta_array indice_nao_declarado indice_com_array \
+         array_local_fora array_local_usado_antes for_array_nao_declarado; do
+    check_invalid "tests/fun_invalid_arr_$t.fun" semantico
+done
+
+# Arrays grandes (gerados): global de 100000 elementos e local de 50000.
+# soma de 0..99999 = 4999950000; local: soma de i*2 para i < 50000 = 2499950000
+awk 'BEGIN { print "var a[100000];\nvar i;\nvar s;\nmain {\nfor (i = 0; i < 100000; i++) { a[i] = i; }\nfor (i = 0; i < 100000; i++) { s += a[i]; }\nreturn s;\n}" }' > "$OUT/fun_arr_grande_global.fun"
+check_valid "$OUT/fun_arr_grande_global.fun" 4999950000
+awk 'BEGIN { print "fun f() {\nvar v[50000];\nvar i;\nvar s;\nfor (i = 0; i < 50000; i++) { v[i] = i * 2; }\nfor (i = 0; i < 50000; i++) { s += v[i]; }\nreturn s;\n}\nmain { return f() + f(); }" }' > "$OUT/fun_arr_grande_local.fun"
+check_valid "$OUT/fun_arr_grande_local.fun" 4999900000
+# 200 arrays globais e 60 locais, cada um com um valor diferente
+awk 'BEGIN { for (i=0;i<200;i++) print "var g" i "[3];"; print "fun f() {"; for (i=0;i<60;i++) print "var l" i "[2];"
+    for (i=0;i<60;i++) print "l" i "[1] = " i ";"; printf "return 0"; for (i=0;i<60;i++) printf " + l" i "[1]"; print "; }"
+    print "main {"; for (i=0;i<200;i++) print "g" i "[2] = " i ";"; printf "return f()"; for (i=0;i<200;i++) printf " + g" i "[2]"; print "; }" }' > "$OUT/fun_arr_muitos.fun"
+check_valid "$OUT/fun_arr_muitos.fun" 21670
+
+# Programas aleatorios com arrays (tests/gen_arr.awk): o valor do assembly tem
+# que bater com o do interpretador.
+i=0
+while [ $i -lt 40 ]; do
+    awk -v seed=$i -f tests/gen_arr.awk > "$OUT/fun_arr_rand$i.fun"
+    expected="$(timeout 20 "$BIN" --eval "$OUT/fun_arr_rand$i.fun" 2>/dev/null | tail -1)"
+    if [ -z "$expected" ]; then
+        echo "FAIL $OUT/fun_arr_rand$i.fun: interpretador nao produziu valor"
+        fail=1
+    else
+        check_valid "$OUT/fun_arr_rand$i.fun" "$expected"
     fi
     i=$((i + 1))
 done

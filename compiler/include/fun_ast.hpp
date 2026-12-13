@@ -10,6 +10,14 @@
 
 // Interpreter environment: variable name -> value.
 using Env = std::unordered_map<std::string, long long>;
+// Arrays: name -> elements (fixed size, zero-initialized).
+using Arrs = std::unordered_map<std::string, std::vector<long long>>;
+
+// Out-of-bounds array access at run time. The generated code ends the program
+// with exit status 2 and a message on stderr; the interpreter does the same.
+struct ErroLimite : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 
 struct FunDecl;
 
@@ -20,6 +28,24 @@ struct Ctx {
     const std::unordered_map<std::string, const FunDecl*>& funcs;
     Env& globais;
     Env* locais; // nullptr outside functions (global initializers, main)
+    Arrs& arr_globais;
+    Arrs* arr_locais; // arrays of the running function (nullptr outside functions)
+
+    // Element `i` of array `nome` (a local array hides a global one), after
+    // the bounds check 0 <= i < size.
+    long long& elem(const std::string& nome, long long i) const {
+        std::vector<long long>* v = nullptr;
+        if (arr_locais != nullptr) {
+            auto it = arr_locais->find(nome);
+            if (it != arr_locais->end()) v = &it->second;
+        }
+        if (v == nullptr) v = &arr_globais.at(nome);
+        if (i < 0 || i >= static_cast<long long>(v->size())) {
+            throw ErroLimite("indice " + std::to_string(i) + " fora dos limites do array '" + nome +
+                             "' (tamanho " + std::to_string(v->size()) + ")");
+        }
+        return (*v)[static_cast<size_t>(i)];
+    }
 
     long long get(const std::string& nome) const {
         if (locais != nullptr) {
@@ -67,6 +93,19 @@ public:
 
     long long eval(Ctx& ctx) const override { return ctx.get(nome); }
     std::string to_string() const override { return nome; }
+};
+
+// Array element read: <id> '[' <exp> ']'. The index is checked at run time.
+class Indice : public Exp {
+public:
+    std::string nome;
+    size_t posicao;
+    std::unique_ptr<Exp> idx;
+    Indice(std::string nome_, size_t posicao_, std::unique_ptr<Exp> idx_)
+        : nome(std::move(nome_)), posicao(posicao_), idx(std::move(idx_)) {}
+
+    long long eval(Ctx& ctx) const override { return ctx.elem(nome, idx->eval(ctx)); }
+    std::string to_string() const override { return nome + "[" + idx->to_string() + "]"; }
 };
 
 class OpBin : public Exp {
@@ -181,6 +220,29 @@ public:
     }
 };
 
+// <atrib> ::= <id> '[' <exp> ']' '=' <exp> ';'   (array element assignment)
+// The index is evaluated (and checked) first, then the value.
+class AtribIdx : public Cmd {
+public:
+    std::string nome;
+    size_t posicao;
+    std::unique_ptr<Exp> idx;
+    std::unique_ptr<Exp> exp;
+    AtribIdx(std::string nome_, size_t posicao_, std::unique_ptr<Exp> idx_, std::unique_ptr<Exp> exp_)
+        : nome(std::move(nome_)), posicao(posicao_), idx(std::move(idx_)), exp(std::move(exp_)) {}
+
+    void exec(Ctx& ctx) const override {
+        long long i = idx->eval(ctx);
+        ctx.elem(nome, i); // bounds check before the value is computed
+        long long v = exp->eval(ctx);
+        ctx.elem(nome, i) = v;
+    }
+    void print(std::ostream& out, int indent) const override {
+        out << std::string(indent, ' ') << nome << "[" << idx->to_string() << "] = "
+            << exp->to_string() << ";\n";
+    }
+};
+
 // <if> ::= 'if' <exp> '{' <cmd>* '}' 'else' '{' <cmd>* '}'
 class If : public Cmd {
 public:
@@ -272,10 +334,19 @@ public:
 
 // <vardecl> ::= 'var' <id> ('=' <exp>)? ';'  (global or local to a function)
 // `exp` is null for "var x;" until desugar() turns it into "var x = 0;".
+// Array declaration: 'var' <id> '[' <num> ']' ';'  (tam >= 0, elements start at 0;
+// `exp` is null). For a scalar, tam == -1.
 struct Decl {
     std::string nome;
     size_t posicao; // offset of the declared name
     std::unique_ptr<Exp> exp;
+    long long tam = -1;
+    bool array() const { return tam >= 0; }
+    // "var x = e;" / "var x;" / "var a[10];"
+    std::string to_string() const {
+        if (array()) return "var " + nome + "[" + std::to_string(tam) + "];";
+        return "var " + nome + " = " + exp->to_string() + ";";
+    }
 };
 
 struct Param {
@@ -298,7 +369,7 @@ struct FunDecl {
             out << (i > 0 ? ", " : "") << params[i].nome;
         }
         out << ") {\n";
-        for (const Decl& d : locais) out << "  var " << d.nome << " = " << d.exp->to_string() << ";\n";
+        for (const Decl& d : locais) out << "  " << d.to_string() << "\n";
         for (const auto& c : comandos) c->print(out, 2);
         out << "  return " << retorno->to_string() << ";\n}\n";
     }
@@ -328,11 +399,16 @@ inline long long Call::eval(Ctx& ctx) const {
         valores[i] = args[i]->eval(ctx);
     }
     Env locais;
+    Arrs arrays;
     for (size_t i = 0; i < f.params.size(); i++) {
         locais[f.params[i].nome] = valores[i];
     }
-    Ctx novo{ctx.funcs, ctx.globais, &locais};
+    Ctx novo{ctx.funcs, ctx.globais, &locais, ctx.arr_globais, &arrays};
     for (const Decl& d : f.locais) {
+        if (d.array()) {
+            arrays[d.nome].assign(static_cast<size_t>(d.tam), 0);
+            continue;
+        }
         long long v = d.exp->eval(novo);
         locais[d.nome] = v;
     }

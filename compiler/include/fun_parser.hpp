@@ -20,8 +20,10 @@ struct SyntaxError {
 //                  '{' <vardecl>* <cmd>* 'return' <exp> ';' '}'
 //   <arglist>  ::= <id> | <id> ',' <arglist>
 //   <vardecl>  ::= 'var' <id> ('=' <exp>)? ';'                  (no initializer: sugar)
+//                | 'var' <id> '[' <num> ']' ';'                (array of integers)
 //   <cmd>      ::= <if> | <while> | <for> | <simples> ';'
 //   <simples>  ::= <id> '=' <exp>
+//                | <id> '[' <exp> ']' '=' <exp>                (array element)
 //                | <id> ('+=' | '-=' | '*=' | '/=') <exp>       (sugar)
 //                | <id> '++' | <id> '--'                        (sugar)
 //   <if>       ::= 'if' <exp> '{' <cmd>* '}' ('else' '{' <cmd>* '}')?   (no else: sugar)
@@ -33,7 +35,7 @@ struct SyntaxError {
 //   <exp_a>    ::= <exp_m> (('+' | '-') <exp_m>)*
 //   <exp_m>    ::= <un> (('*' | '/') <un>)*
 //   <un>       ::= ('-' | '!') <un> | <prim>                     (sugar)
-//   <prim>     ::= <num> | <id> | '(' <exp> ')' | <fun>
+//   <prim>     ::= <num> | <id> | <id> '[' <exp> ']' | '(' <exp> ')' | <fun>
 //   <fun>      ::= <id> '(' <params>? ')'
 //   <params>   ::= <exp> | <exp> ',' <params>
 // Consumes the whole token stream; returns true on success (programa filled

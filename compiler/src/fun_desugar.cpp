@@ -16,6 +16,10 @@ std::unique_ptr<Exp> exp(std::unique_ptr<Exp> e) {
         for (auto& arg : call->args) arg = exp(std::move(arg));
         return e;
     }
+    if (Indice* ix = dynamic_cast<Indice*>(e.get())) {
+        ix->idx = exp(std::move(ix->idx));
+        return e;
+    }
     if (Unario* un = dynamic_cast<Unario*>(e.get())) {
         std::unique_ptr<Exp> a = exp(std::move(un->exp));
         if (un->op == '-') return bin('-', konst(0), std::move(a)); // -A  ->  0 - A
@@ -49,6 +53,11 @@ void bloco(Bloco& b);
 void cmd(std::unique_ptr<Cmd> c, Bloco& out) {
     if (Atrib* a = dynamic_cast<Atrib*>(c.get())) {
         a->exp = exp(std::move(a->exp));
+        out.push_back(std::move(c));
+        
+    } else if (AtribIdx* ai = dynamic_cast<AtribIdx*>(c.get())) {
+        ai->idx = exp(std::move(ai->idx));
+        ai->exp = exp(std::move(ai->exp));
         out.push_back(std::move(c));
     } else if (CompoundAssign* comp = dynamic_cast<CompoundAssign*>(c.get())) {
         // v op= E  ->  v = v op (E): the operator is applied to the whole tree of E,
@@ -87,6 +96,7 @@ void bloco(Bloco& b) {
 
 void decl(Decl& d) {
     // var x;  ->  var x = 0;
+    if (d.array()) return; // "var a[n];": no initializer (all zeros)
     d.exp = d.exp ? exp(std::move(d.exp)) : konst(0);
 }
 

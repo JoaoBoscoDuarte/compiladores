@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace {
 
@@ -52,6 +53,18 @@ namespace {
 //   identifier can never collide with a label or a runtime symbol (buffer,
 //   sair, Lfim0...).
 //
+//   Arrays (Projeto Final). A global array is 8*N bytes in .bss; a local array
+//   takes N consecutive slots of the frame (element i of an array whose first
+//   slot is at offset B is at B + 8*i(%rbp)). The index goes to %rax and is
+//   checked before every access:
+//           cmp $0, %rax; jl erro_limite; cmp $N, %rax; jge erro_limite
+//   (erro_limite, in runtime.s, prints a message to stderr and exits with 2).
+//   a[i] read:   <codigo i>; <check>; mov var_a(,%rax,8), %rax   # global
+//                                     mov B(%rbp,%rax,8), %rax   # local
+//   a[i] = e:    <codigo i>; <check>; push %rax; <codigo e>; pop %rbx
+//                mov %rax, var_a(,%rbx,8)  /  mov %rax, B(%rbp,%rbx,8)
+//   A local array is zeroed on entry with "rep stosq".
+//
 //   if / while / assignment: same schemes as the Cmd language (Lfalso<n>,
 //   Lfim<n>, Linicio<n> labels, one counter for the whole program).
 class Gerador {
@@ -67,7 +80,8 @@ public:
         out_ << ".section .bss\n";
         for (const Declaracao& d : programa.declaracoes) {
             if (!d.fun) {
-                out_ << "    .lcomm var_" << d.var.nome << ", 8\n";
+                out_ << "    .lcomm var_" << d.var.nome << ", " << 8 * (d.var.array() ? d.var.tam : 1) << "\n";
+                if (d.var.array()) globais_[d.var.nome] = d.var.tam;
             }
         }
 
@@ -78,7 +92,7 @@ public:
         // Global initializers run in declaration order (they may call
         // functions declared earlier), then the main block.
         for (const Declaracao& d : programa.declaracoes) {
-            if (!d.fun) {
+            if (!d.fun && !d.var.array()) {
                 out_ << "    # var " << d.var.nome << " = " << d.var.exp->to_string() << ";\n";
                 exp(*d.var.exp);
                 out_ << "    mov %rax, var_" << d.var.nome << "\n";
@@ -102,6 +116,30 @@ private:
     // Names resolved to a frame slot in the function being generated
     // (name -> offset from %rbp); empty in _start.
     std::unordered_map<std::string, long> offsets_;
+    // Arrays: size of each global array, and (offset of the first slot, size)
+    // of each local array of the function being generated.
+    std::unordered_map<std::string, long long> globais_;
+    std::unordered_map<std::string, std::pair<long, long long>> locais_arr_;
+
+    // Index in %rax -> check 0 <= %rax < tam, else jump to the runtime error.
+    void checar(long long tam) {
+        out_ << "    cmp $0, %rax\n";
+        out_ << "    jl erro_limite\n";
+        out_ << "    cmp $" << tam << ", %rax\n";
+        out_ << "    jge erro_limite\n";
+    }
+
+    // Address operand of element [%reg] of array `nome`; also emits the check
+    // (the index is in %rax).
+    std::string elemento(const std::string& nome, const char* reg) {
+        auto l = locais_arr_.find(nome);
+        if (l != locais_arr_.end()) {
+            checar(l->second.second);
+            return std::to_string(l->second.first) + "(%rbp,%" + reg + ",8)";
+        }
+        checar(globais_.at(nome));
+        return "var_" + nome + "(,%" + reg + ",8)";
+    }
 
     void ler(const std::string& nome) {
         auto it = offsets_.find(nome);
@@ -128,6 +166,12 @@ private:
         }
         if (const VarRef* ref = dynamic_cast<const VarRef*>(&e)) {
             ler(ref->nome);
+            return;
+        }
+        if (const Indice* ix = dynamic_cast<const Indice*>(&e)) {
+            exp(*ix->idx);
+            std::string end = elemento(ix->nome, "rax");
+            out_ << "    mov " << end << ", %rax\n";
             return;
         }
         if (const Call* call = dynamic_cast<const Call*>(&e)) {
@@ -189,6 +233,14 @@ private:
             out_ << "    # " << atrib->nome << " = " << atrib->exp->to_string() << ";\n";
             exp(*atrib->exp);
             guardar(atrib->nome);
+        } else if (const AtribIdx* ai = dynamic_cast<const AtribIdx*>(&c)) {
+            out_ << "    # " << ai->nome << "[" << ai->idx->to_string() << "] = " << ai->exp->to_string() << ";\n";
+            exp(*ai->idx);
+            std::string end = elemento(ai->nome, "rbx");
+            out_ << "    push %rax\n";
+            exp(*ai->exp);
+            out_ << "    pop %rbx\n";
+            out_ << "    mov %rax, " << end << "\n";
         } else if (const If* cond = dynamic_cast<const If*>(&c)) {
             int n = rotulos_++;
             out_ << "    # if " << cond->cond->to_string() << "\n";
@@ -218,8 +270,11 @@ private:
     }
 
     void funcao(const FunDecl& f) {
-        const long locais = static_cast<long>(f.locais.size());
+        // Frame slots: 1 per scalar local, N per array of N elements.
+        long locais = 0;
+        for (const Decl& d : f.locais) locais += d.array() ? d.tam : 1;
         offsets_.clear();
+        locais_arr_.clear();
         for (size_t j = 0; j < f.params.size(); j++) {
             offsets_[f.params[j].nome] = 8 * locais + 16 + 8 * static_cast<long>(j);
         }
@@ -235,12 +290,23 @@ private:
         // A local only becomes visible after its own initializer, so an
         // initializer sees the parameters, the earlier locals and the
         // globals (a global with the same name as a later local included).
-        for (size_t i = 0; i < f.locais.size(); i++) {
-            const Decl& d = f.locais[i];
-            out_ << "    # var " << d.nome << " = " << d.exp->to_string() << ";\n";
+        long slot = 0;
+        for (const Decl& d : f.locais) {
+            if (d.array()) {
+                out_ << "    # " << d.to_string() << " (zerado)\n";
+                out_ << "    lea " << 8 * slot << "(%rbp), %rdi\n";
+                out_ << "    mov $" << d.tam << ", %rcx\n";
+                out_ << "    xor %rax, %rax\n";
+                out_ << "    rep stosq\n";
+                locais_arr_[d.nome] = {8 * slot, d.tam};
+                slot += d.tam;
+                continue;
+            }
+            out_ << "    # " << d.to_string() << "\n";
             exp(*d.exp);
-            out_ << "    mov %rax, " << 8 * i << "(%rbp)\n";
-            offsets_[d.nome] = 8 * static_cast<long>(i);
+            out_ << "    mov %rax, " << 8 * slot << "(%rbp)\n";
+            offsets_[d.nome] = 8 * slot;
+            slot++;
         }
         bloco(f.comandos);
         out_ << "    # return " << f.retorno->to_string() << ";\n";
@@ -250,6 +316,7 @@ private:
         out_ << "    pop %rbp\n";
         out_ << "    ret\n";
         offsets_.clear();
+        locais_arr_.clear();
     }
 };
 

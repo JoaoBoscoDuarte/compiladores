@@ -61,12 +61,30 @@ private:
     }
 
     // <vardecl> ::= 'var' <id> ('=' <exp>)? ';'   ("var x;" is sugar for "var x = 0;")
+    //             | 'var' <id> '[' <num> ']' ';'     (array of integers, all zeros)
     Decl parse_vardecl() {
         pos_++; // 'var'
         Decl decl;
         const Token& nome = expect_ident("esperava o nome da variavel apos 'var'");
         decl.nome = nome.lexema;
         decl.posicao = nome.posicao;
+        if (peek(TokenType::ColcheteEsq)) {
+            // Array: 'var' <id> '[' <num> ']' ';'  (fixed size, no initializer)
+            pos_++;
+            if (!peek(TokenType::Numero)) {
+                fail(at_end() ? source_end_pos() : tokens_[pos_].posicao,
+                     "esperava o tamanho do array (numero) entre '[' e ']'");
+            }
+            const Token& tam = tokens_[pos_++];
+            try {
+                decl.tam = std::stoll(tam.lexema);
+            } catch (const std::out_of_range&) {
+                fail(tam.posicao, "tamanho '" + tam.lexema + "' fora do intervalo de 64 bits");
+            }
+            expect(TokenType::ColcheteDir, "esperava ']' apos o tamanho do array");
+            expect(TokenType::PontoVirgula, "esperava ';' apos a declaracao do array (array nao tem inicializador)");
+            return decl;
+        }
         if (peek(TokenType::PontoVirgula)) {
             pos_++; // no initializer: desugar() supplies the 0
             return decl;
@@ -141,6 +159,15 @@ private:
     // and in the header of 'for'.
     std::unique_ptr<Cmd> parse_simples() {
         const Token& nome = expect_ident("esperava o nome de uma variavel");
+        if (peek(TokenType::ColcheteEsq)) {
+            // <id> '[' <exp> ']' '=' <exp>   (array element assignment)
+            pos_++;
+            std::unique_ptr<Exp> idx = parse_exp();
+            expect(TokenType::ColcheteDir, "esperava ']' apos o indice");
+            expect(TokenType::Igual, "esperava '=' apos o elemento do array (so atribuicao simples e permitida)");
+            std::unique_ptr<Exp> exp = parse_exp();
+            return std::make_unique<AtribIdx>(nome.lexema, nome.posicao, std::move(idx), std::move(exp));
+        }
         if (peek(TokenType::MaisMais) || peek(TokenType::MenosMenos)) {
             char op = peek(TokenType::MaisMais) ? '+' : '-';
             pos_++;
@@ -305,6 +332,12 @@ private:
                 }
                 expect(TokenType::ParenDir, "esperava ')' ao fim da lista de argumentos");
                 return std::make_unique<Call>(tok.lexema, tok.posicao, std::move(args));
+            }
+            if (peek(TokenType::ColcheteEsq)) {
+                pos_++;
+                std::unique_ptr<Exp> idx = parse_exp();
+                expect(TokenType::ColcheteDir, "esperava ']' apos o indice");
+                return std::make_unique<Indice>(tok.lexema, tok.posicao, std::move(idx));
             }
             return std::make_unique<VarRef>(tok.lexema, tok.posicao);
         }

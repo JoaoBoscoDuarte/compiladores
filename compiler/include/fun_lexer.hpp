@@ -41,7 +41,10 @@ enum class TokenType {
     MaiorIgual,  // >=
     EE,          // &&
     OuOu,        // ||
-    Exclama      // !
+    Exclama,     // !
+    // Tokens of the arrays extension (Projeto Final)
+    ColcheteEsq, // [
+    ColcheteDir  // ]
 };
 
 struct Token {
