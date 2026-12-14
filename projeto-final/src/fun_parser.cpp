@@ -3,8 +3,8 @@
 
 namespace {
 
-// Thrown internally to unwind back to parse() on the first syntax error;
-// kept private to this file.
+// Lancada internamente para voltar ate parse() no primeiro erro sintatico;
+// fica restrita a este arquivo.
 struct ParseFailure {
     SyntaxError error;
 };
@@ -60,8 +60,8 @@ private:
         return tokens_[pos_++];
     }
 
-    // <vardecl> ::= 'var' <id> ('=' <exp>)? ';'   ("var x;" is sugar for "var x = 0;")
-    //             | 'var' <id> '[' <num> ']' ';'     (array of integers, all zeros)
+    // <vardecl> ::= 'var' <id> ('=' <exp>)? ';'   ("var x;" e acucar para "var x = 0;")
+    //             | 'var' <id> '[' <num> ']' ';'     (array de inteiros, tudo zero)
     Decl parse_vardecl() {
         pos_++; // 'var'
         Decl decl;
@@ -69,7 +69,7 @@ private:
         decl.nome = nome.lexema;
         decl.posicao = nome.posicao;
         if (peek(TokenType::ColcheteEsq)) {
-            // Array: 'var' <id> '[' <num> ']' ';'  (fixed size, no initializer)
+            // Array: 'var' <id> '[' <num> ']' ';'  (tamanho fixo, sem inicializador)
             pos_++;
             if (!peek(TokenType::Numero)) {
                 fail(at_end() ? source_end_pos() : tokens_[pos_].posicao,
@@ -86,7 +86,7 @@ private:
             return decl;
         }
         if (peek(TokenType::PontoVirgula)) {
-            pos_++; // no initializer: desugar() supplies the 0
+            pos_++; // sem inicializador: desugar() poe o 0
             return decl;
         }
         expect(TokenType::Igual, "esperava '=' ou ';' apos o nome da variavel");
@@ -104,7 +104,7 @@ private:
         fun->nome = nome.lexema;
         fun->posicao = nome.posicao;
         expect(TokenType::ParenEsq, "esperava '(' apos o nome da funcao");
-        // <arglist> ::= <id> | <id> ',' <arglist>   (no trailing comma)
+        // <arglist> ::= <id> | <id> ',' <arglist>   (sem virgula no final)
         if (!peek(TokenType::ParenDir)) {
             while (true) {
                 const Token& p = expect_ident("esperava o nome de um parametro");
@@ -131,8 +131,8 @@ private:
 
     bool peek(TokenType tipo) const { return !at_end() && tokens_[pos_].tipo == tipo; }
 
-    // <cmd>* : stops at the first token that cannot start a command
-    // (the caller decides whether it is valid, e.g. 'return' or '}').
+    // <cmd>* : para no primeiro token que nao pode comecar um comando
+    // (quem chamou decide se ele e valido, ex.: 'return' ou '}').
     Bloco parse_comandos() {
         Bloco bloco;
         while (peek(TokenType::If) || peek(TokenType::While) || peek(TokenType::For) ||
@@ -142,7 +142,7 @@ private:
         return bloco;
     }
 
-    // '{' <cmd>* '}' (the braces are mandatory)
+    // '{' <cmd>* '}' (as chaves sao obrigatorias)
     Bloco parse_bloco() {
         expect(TokenType::ChaveEsq, "esperava '{'");
         Bloco bloco = parse_comandos();
@@ -154,13 +154,13 @@ private:
     }
 
     // <simples> ::= <id> '=' <exp> | <id> ('+=' | '-=' | '*=' | '/=') <exp>
-    //             | <id> '++' | <id> '--'                  (no trailing ';')
-    // An assignment in any of its forms; used as a command (followed by ';')
-    // and in the header of 'for'.
+    //             | <id> '++' | <id> '--'                  (sem ';' no final)
+    // Uma atribuicao em qualquer forma; usada como comando (seguida de ';')
+    // e no cabecalho do 'for'.
     std::unique_ptr<Cmd> parse_simples() {
         const Token& nome = expect_ident("esperava o nome de uma variavel");
         if (peek(TokenType::ColcheteEsq)) {
-            // <id> '[' <exp> ']' '=' <exp>   (array element assignment)
+            // <id> '[' <exp> ']' '=' <exp>   (atribuicao a elemento de array)
             pos_++;
             std::unique_ptr<Exp> idx = parse_exp();
             expect(TokenType::ColcheteDir, "esperava ']' apos o indice");
@@ -193,8 +193,8 @@ private:
             pos_++;
             std::unique_ptr<Exp> cond = parse_exp();
             Bloco entao = parse_bloco();
-            // The else arm is optional ("if E { C }" is sugar for "else { }").
-            // Braces are mandatory, so there is no dangling-else ambiguity.
+            // O else e opcional ("if E { C }" e acucar para "else { }").
+            // As chaves sao obrigatorias, entao nao ha ambiguidade de "else pendurado".
             Bloco senao;
             if (peek(TokenType::Else)) {
                 pos_++;
@@ -227,9 +227,9 @@ private:
         return cmd;
     }
 
-    // <exp>  ::= <and> ('||' <and>)*                                  (lowest precedence)
+    // <exp>  ::= <and> ('||' <and>)*                                  (menor precedencia)
     // <and>  ::= <cmp> ('&&' <cmp>)*
-    // <cmp>  ::= <exp_a> (('<' | '>' | '<=' | '>=' | '==') <exp_a>)*   (left-associative)
+    // <cmp>  ::= <exp_a> (('<' | '>' | '<=' | '>=' | '==') <exp_a>)*   (associativo a esquerda)
     std::unique_ptr<Exp> parse_exp() {
         std::unique_ptr<Exp> esq = parse_and();
         while (peek(TokenType::OuOu)) {
@@ -290,7 +290,7 @@ private:
         return esq;
     }
 
-    // <un> ::= ('-' | '!') <un> | <prim>        (highest operator precedence)
+    // <un> ::= ('-' | '!') <un> | <prim>        (maior precedencia entre operadores)
     std::unique_ptr<Exp> parse_unario() {
         if (peek(TokenType::Sub) || peek(TokenType::Exclama)) {
             char op = peek(TokenType::Sub) ? '-' : '!';
@@ -318,7 +318,7 @@ private:
 
         if (tok.tipo == TokenType::Identificador) {
             pos_++;
-            // An identifier followed by '(' is a call; otherwise a variable.
+            // Identificador seguido de '(' e uma chamada; senao, uma variavel.
             if (peek(TokenType::ParenEsq)) {
                 pos_++;
                 std::vector<std::unique_ptr<Exp>> args;

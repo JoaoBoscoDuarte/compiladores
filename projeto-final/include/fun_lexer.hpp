@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// Token classes for the Fun language.
+// Classes de token da linguagem Fun.
 enum class TokenType {
     Numero,
     Identificador,
@@ -18,10 +18,10 @@ enum class TokenType {
     Div,
     Menor,
     Maior,
-    IgualIgual, // '==' (comparison)
+    IgualIgual, // '==' (comparacao)
     PontoVirgula,
     Virgula,
-    Igual,      // '=' (declaration / assignment)
+    Igual,      // '=' (declaracao / atribuicao)
     If,
     Else,
     While,
@@ -30,7 +30,7 @@ enum class TokenType {
     Var,
     Main,
     For,
-    // Tokens of the syntactic-sugar extensions (Activity 10)
+    // Tokens das extensoes de acucar sintatico (Atividade 10)
     MaisIgual,   // +=
     MenosIgual,  // -=
     VezesIgual,  // *=
@@ -42,7 +42,7 @@ enum class TokenType {
     EE,          // &&
     OuOu,        // ||
     Exclama,     // !
-    // Tokens of the arrays extension (Projeto Final)
+    // Tokens da extensao de arrays (Projeto Final)
     ColcheteEsq, // [
     ColcheteDir  // ]
 };
@@ -50,21 +50,21 @@ enum class TokenType {
 struct Token {
     TokenType tipo;
     std::string lexema;
-    size_t posicao; // offset of the first character in the source
+    size_t posicao; // posicao do primeiro caractere no fonte
 };
 
 std::string token_type_name(TokenType tipo);
 
-// Lexical error: an unrecognized character was found at a given position
-// (also used for a number immediately followed by a letter, e.g. "237axy").
+// Erro lexico: caractere nao reconhecido em certa posicao
+// (tambem usado para numero seguido direto de letra, ex.: "237axy").
 struct LexError {
     size_t posicao;
     char caractere;
 };
 
-// Scans the whole source and produces the token sequence.
-// Returns true on success (tokens filled in); false on the first lexical
-// error found (error filled in instead).
+// Percorre todo o fonte e produz a sequencia de tokens.
+// Devolve true se deu certo (tokens preenchido); false no primeiro erro
+// lexico encontrado (preenche error no lugar).
 bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& error);
 
 #endif

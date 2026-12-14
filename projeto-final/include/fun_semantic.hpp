@@ -4,23 +4,23 @@
 #include "fun_ast.hpp"
 #include <string>
 
-// Semantic error: undeclared name, name used as the wrong kind of entity
-// (variable vs function), wrong number of arguments or a redeclaration.
+// Erro semantico: nome nao declarado, nome usado como o tipo errado de coisa
+// (variavel x funcao), numero errado de argumentos ou redeclaracao.
 struct SemanticError {
     size_t posicao;
     std::string mensagem;
 };
 
-// Walks the declarations in source order with a global symbol table
-// (name -> variable, or function with its arity). A function is entered in
-// the table before its body is analyzed, so direct recursion is accepted;
-// referring to a function declared later (mutual recursion) is rejected.
-// Each function body is checked with a local table (parameters + local
-// variables, which hide globals with the same name) in front of the global
-// one. The syntactic-sugar nodes (compound assignment, ++/--, for, unary
-// operators, ...) are checked as they are written, before desugar() runs.
-// Returns true if everything resolves, false on the first error found
-// (error filled in).
+// Percorre as declaracoes na ordem do fonte com uma tabela de simbolos global
+// (nome -> variavel, ou funcao com sua aridade). A funcao entra na tabela
+// antes de o corpo ser analisado, entao recursao direta e aceita; referir uma
+// funcao declarada depois (recursao mutua) e rejeitado.
+// O corpo de cada funcao e conferido com uma tabela local (parametros +
+// variaveis locais, que escondem globais de mesmo nome) na frente da global.
+// Os nos de acucar sintatico (atribuicao composta, ++/--, for, operadores
+// unarios, ...) sao conferidos como foram escritos, antes de desugar() rodar.
+// Devolve true se tudo for resolvido, false no primeiro erro encontrado
+// (preenche error).
 bool check_program(const Programa& programa, SemanticError& error);
 
 #endif

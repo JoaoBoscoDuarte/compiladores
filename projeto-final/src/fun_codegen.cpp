@@ -9,13 +9,13 @@
 
 namespace {
 
-// Translation scheme. The result of every expression ends up in %rax, and no
-// register stays live across a sub-expression (intermediate values go on the
-// stack), so a function call can appear anywhere inside an expression.
+// Esquema de traducao. O resultado de toda expressao termina em %rax, e nenhum
+// registrador fica vivo atraves de uma subexpressao (valores intermediarios vao
+// para a pilha), entao uma chamada de funcao pode aparecer em qualquer lugar.
 //
 //   Const:  mov $<valor>, %rax
-//   Var:    mov var_<nome>, %rax        # global, a symbol in .bss
-//           mov <off>(%rbp), %rax       # local or parameter of the function
+//   Var:    mov var_<nome>, %rax        # global, um simbolo em .bss
+//           mov <off>(%rbp), %rax       # local ou parametro da funcao
 //
 //   OpBin:  <codigo do operando esquerdo>
 //           push %rax
@@ -24,20 +24,20 @@ namespace {
 //           pop %rax
 //           <op> %rbx, %rax             # add, sub, imul, or cqo + idiv
 //
-//   A < B (also '>' with setg, '==' with setz); right operand first:
+//   A < B (tambem '>' com setg, '==' com setz); operando direito primeiro:
 //           <codigo B>; push %rax; <codigo A>; pop %rbx
 //           xor %rcx, %rcx; cmp %rbx, %rax; setl %cl; mov %rcx, %rax
 //
-//   Call f(a1, ..., an):
-//           <codigo an>; push %rax      # arguments pushed last to first
+//   Chamada f(a1, ..., an):
+//           <codigo an>; push %rax      # argumentos empilhados do ultimo ao primeiro
 //           ...
 //           <codigo a1>; push %rax
 //           call fun_f
-//           add $8n, %rsp               # caller removes the arguments
+//           add $8n, %rsp               # quem chamou remove os argumentos
 //
-//   Function with L locals (frame, from low to high addresses):
-//           local 0 .. local L-1  | saved %rbp | return address | param 0 .. n-1
-//   so local i is at 8*i(%rbp) and parameter j at 8*L + 16 + 8*j(%rbp).
+//   Funcao com L locais (quadro, dos enderecos baixos para os altos):
+//           local 0 .. local L-1  | %rbp salvo | endereco de retorno | param 0 .. n-1
+//   entao o local i fica em 8*i(%rbp) e o parametro j em 8*L + 16 + 8*j(%rbp).
 //           fun_f:
 //             push %rbp
 //             sub $8L, %rsp
@@ -49,24 +49,24 @@ namespace {
 //             pop %rbp
 //             ret
 //
-//   Names of functions and globals get a "fun_" / "var_" prefix so a program
-//   identifier can never collide with a label or a runtime symbol (buffer,
-//   sair, Lfim0...).
+//   Nomes de funcoes e globais ganham o prefixo "fun_" / "var_" para um
+//   identificador do programa nunca colidir com um rotulo ou simbolo do runtime
+//   (buffer, sair, Lfim0...).
 //
-//   Arrays (Projeto Final). A global array is 8*N bytes in .bss; a local array
-//   takes N consecutive slots of the frame (element i of an array whose first
-//   slot is at offset B is at B + 8*i(%rbp)). The index goes to %rax and is
-//   checked before every access:
+//   Arrays (Projeto Final). Um array global ocupa 8*N bytes em .bss; um local
+//   ocupa N posicoes consecutivas do quadro (o elemento i de um array cuja
+//   primeira posicao esta no deslocamento B fica em B + 8*i(%rbp)). O indice vai
+//   para %rax e e checado antes de todo acesso:
 //           cmp $0, %rax; jl erro_limite; cmp $N, %rax; jge erro_limite
-//   (erro_limite, in runtime.s, prints a message to stderr and exits with 2).
-//   a[i] read:   <codigo i>; <check>; mov var_a(,%rax,8), %rax   # global
-//                                     mov B(%rbp,%rax,8), %rax   # local
-//   a[i] = e:    <codigo i>; <check>; push %rax; <codigo e>; pop %rbx
+//   (erro_limite, em runtime.s, imprime mensagem em stderr e sai com codigo 2).
+//   ler a[i]:    <codigo i>; <checagem>; mov var_a(,%rax,8), %rax   # global
+//                                        mov B(%rbp,%rax,8), %rax   # local
+//   a[i] = e:    <codigo i>; <checagem>; push %rax; <codigo e>; pop %rbx
 //                mov %rax, var_a(,%rbx,8)  /  mov %rax, B(%rbp,%rbx,8)
-//   A local array is zeroed on entry with "rep stosq".
+//   Um array local e zerado na entrada com "rep stosq".
 //
-//   if / while / assignment: same schemes as the Cmd language (Lfalso<n>,
-//   Lfim<n>, Linicio<n> labels, one counter for the whole program).
+//   if / while / atribuicao: mesmos esquemas da linguagem Cmd (rotulos Lfalso<n>,
+//   Lfim<n>, Linicio<n>, um unico contador para o programa todo).
 class Gerador {
 public:
     explicit Gerador(std::ostream& out) : out_(out) {}
@@ -76,7 +76,7 @@ public:
         out_ << "# modelo de saida para o compilador\n";
         out_ << "#\n";
 
-        // One .lcomm per global variable (8 bytes, a 64-bit integer).
+        // Um .lcomm por variavel global (8 bytes, um inteiro de 64 bits).
         out_ << ".section .bss\n";
         for (const Declaracao& d : programa.declaracoes) {
             if (!d.fun) {
@@ -89,8 +89,8 @@ public:
         out_ << ".globl _start\n";
         out_ << "_start:\n";
 
-        // Global initializers run in declaration order (they may call
-        // functions declared earlier), then the main block.
+        // Os inicializadores globais rodam na ordem de declaracao (podem chamar
+        // funcoes declaradas antes), depois o bloco main.
         for (const Declaracao& d : programa.declaracoes) {
             if (!d.fun && !d.var.array()) {
                 out_ << "    # var " << d.var.nome << " = " << d.var.exp->to_string() << ";\n";
@@ -113,15 +113,15 @@ public:
 private:
     std::ostream& out_;
     int rotulos_ = 0;
-    // Names resolved to a frame slot in the function being generated
-    // (name -> offset from %rbp); empty in _start.
+    // Nomes resolvidos para uma posicao do quadro na funcao sendo gerada
+    // (nome -> deslocamento a partir de %rbp); vazio em _start.
     std::unordered_map<std::string, long> offsets_;
-    // Arrays: size of each global array, and (offset of the first slot, size)
-    // of each local array of the function being generated.
+    // Arrays: tamanho de cada array global, e (deslocamento da primeira posicao,
+    // tamanho) de cada array local da funcao sendo gerada.
     std::unordered_map<std::string, long long> globais_;
     std::unordered_map<std::string, std::pair<long, long long>> locais_arr_;
 
-    // Index in %rax -> check 0 <= %rax < tam, else jump to the runtime error.
+    // Indice em %rax -> checa 0 <= %rax < tam, senao pula para o erro do runtime.
     void checar(long long tam) {
         out_ << "    cmp $0, %rax\n";
         out_ << "    jl erro_limite\n";
@@ -129,8 +129,8 @@ private:
         out_ << "    jge erro_limite\n";
     }
 
-    // Address operand of element [%reg] of array `nome`; also emits the check
-    // (the index is in %rax).
+    // Operando de endereco do elemento [%reg] do array `nome`; tambem emite a
+    // checagem (o indice esta em %rax).
     std::string elemento(const std::string& nome, const char* reg) {
         auto l = locais_arr_.find(nome);
         if (l != locais_arr_.end()) {
@@ -187,7 +187,7 @@ private:
         }
         const OpBin* bin = dynamic_cast<const OpBin*>(&e);
         if (bin == nullptr) {
-            return; // unreachable: Const, VarRef, Call and OpBin are the only node kinds
+            return; // inalcancavel: Const, VarRef, Call e OpBin sao os unicos tipos de no
         }
 
         if (bin->op == '<' || bin->op == '>' || bin->op == '=') {
@@ -212,7 +212,7 @@ private:
             case '-': out_ << "    sub %rbx, %rax\n"; break;
             case '*': out_ << "    imul %rbx, %rax\n"; break;
             case '/':
-                // idiv divides RDX:RAX by the operand; cqo sign-extends RAX into RDX.
+                // idiv divide RDX:RAX pelo operando; cqo estende o sinal de RAX para RDX.
                 out_ << "    cqo\n";
                 out_ << "    idiv %rbx\n";
                 break;
@@ -270,7 +270,7 @@ private:
     }
 
     void funcao(const FunDecl& f) {
-        // Frame slots: 1 per scalar local, N per array of N elements.
+        // Posicoes no quadro: 1 por local simples, N por array de N elementos.
         long locais = 0;
         for (const Decl& d : f.locais) locais += d.array() ? d.tam : 1;
         offsets_.clear();
@@ -287,9 +287,9 @@ private:
         if (locais > 0) out_ << "    sub $" << 8 * locais << ", %rsp\n";
         out_ << "    mov %rsp, %rbp\n";
 
-        // A local only becomes visible after its own initializer, so an
-        // initializer sees the parameters, the earlier locals and the
-        // globals (a global with the same name as a later local included).
+        // Um local so fica visivel depois do proprio inicializador, entao um
+        // inicializador ve os parametros, os locais anteriores e as globais
+        // (inclusive uma global com o mesmo nome de um local posterior).
         long slot = 0;
         for (const Decl& d : f.locais) {
             if (d.array()) {
@@ -328,8 +328,8 @@ void generate_program(const Programa& programa, std::ostream& out) {
 
 bool generate_assembly_file(const std::string& input_file_path, const Programa& programa,
                              std::string& output_path) {
-    // Same convention as earlier activities: every .s goes to "asm/", named
-    // after the input file with the extension swapped to .s.
+    // Mesma convencao das atividades anteriores: todo .s vai para "asm/", com o
+    // nome do arquivo de entrada e a extensao trocada para .s.
     static const std::string output_dir = "asm";
     std::filesystem::create_directories(output_dir);
 

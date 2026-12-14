@@ -30,7 +30,7 @@ BEGIN {
         print "var kc;" > fs; print "var kc = 0;" > fc
         cur = f; ctxp = ar[f]; ctxl = 1
         for (st = int(rand() * 3); st > 0; st--) fstmt()
-        # loop over the local counter kc: for (...) vs while (...)
+        # laco sobre o contador local kc: for (...) x while (...)
         bnd = int(rand() * 3) + 1
         split(expr(2), q, SEP)
         print "for (kc = 0; kc < " bnd "; kc++) {" > fs
@@ -65,10 +65,10 @@ function leaf(   r, t) {
     return t SEP t SEP "0"
 }
 
-# value of x as 0/1 (b == 1 when x is already 0 or 1)
+# valor de x como 0/1 (b == 1 quando x ja e 0 ou 1)
 function norm(x, b) { return b == "1" ? x : "((" x " == 0) == 0)" }
 
-# call to an earlier function; arguments are one level shallower
+# chamada a uma funcao anterior; os argumentos sao um nivel mais rasos
 function call(d,   g, a, p, ss, cc) {
     if (cur == 0 || d <= 0) return leaf()
     g = int(rand() * cur)
@@ -101,7 +101,7 @@ function expr(d,   r, x, y, sa, ca, ba, sb, cb, bb, dv) {
     return "(" sa " || " sb ")" SEP "((" norm(ca, ba) " + " norm(cb, bb) ") > 0)" SEP "1"
 }
 
-# statement inside a function: only the local l0 is assigned (op= forms)
+# comando dentro de funcao: so o local l0 e atribuido (formas op=)
 function fstmt(   p, t) {
     split(expr(2), p, SEP)
     t = int(rand() * 4)
@@ -111,8 +111,8 @@ function fstmt(   p, t) {
     else { print "l0 *= " p[1] ";" > fs; print "l0 = l0 * " p[2] ";" > fc }
 }
 
-# statement in main: assignments (op=, ++, --), if with/without else,
-# for vs while, plain while
+# comando no main: atribuicoes (op=, ++, --), if com/sem else,
+# for x while, while simples
 function stmt(d,   r, p, v, n, k, bnd, form) {
     r = int(rand() * 7)
     if (d >= 3) r = int(rand() * 3)
@@ -125,13 +125,13 @@ function stmt(d,   r, p, v, n, k, bnd, form) {
         else { print v "--;" > fs; print v " = " v " - 1;" > fc }
         return
     }
-    if (r == 3) {   # if without else
+    if (r == 3) {   # if sem else
         print "if " p[1] " {" > fs; print "if " p[2] " {" > fc
         for (n = int(rand() * 3); n > 0; n--) stmt(d + 1)
         print "}" > fs; print "} else { }" > fc
         return
     }
-    if (r == 4) {   # if with else
+    if (r == 4) {   # if com else
         print "if " p[1] " {" > fs; print "if " p[2] " {" > fc
         for (n = int(rand() * 3); n > 0; n--) stmt(d + 1)
         print "} else {" > fs; print "} else {" > fc
@@ -141,7 +141,7 @@ function stmt(d,   r, p, v, n, k, bnd, form) {
     }
     k = "k" d
     bnd = int(rand() * 4) + 1
-    if (r == 5) {   # for vs the equivalent while
+    if (r == 5) {   # for x o while equivalente
         form = int(rand() * 3)
         if (form == 0) print "for (" k " = 0; " k " < " bnd "; " k "++) {" > fs
         else if (form == 1) print "for (" k " = 0; " k " < " bnd "; " k " += 1) {" > fs

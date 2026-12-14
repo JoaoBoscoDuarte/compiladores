@@ -1,16 +1,16 @@
 #!/bin/sh
-# Automatic tests for bin/fun.
-#  - valid programs: compile to assembly, assemble, link, run, and compare the
-#    printed value with the expected one (and with the interpreter's value);
-#  - invalid programs: the compiler must fail (exit 1) with the right kind of
-#    error (lexical, syntactic or semantic);
-#  - syntactic sugar (Activity 10): values, desugared-tree equality against
-#    hand-written core programs, and random sugar/core program pairs;
-#  - arrays (Projeto Final): values, run-time bounds errors (exit status 2 in
-#    the assembly and in the interpreter), compile-time errors, large and
-#    random programs;
-#  - large and random programs are generated on the fly.
-# Run from anywhere; requires `make` first plus `as` and `ld` (x86-64 Linux).
+# Testes automaticos do bin/fun.
+#  - programas validos: compilar para assembly, montar, ligar, executar e comparar
+#    o valor impresso com o esperado (e com o do interpretador);
+#  - programas invalidos: o compilador tem que falhar (exit 1) com o tipo certo
+#    de erro (lexico, sintatico ou semantico);
+#  - acucar sintatico (Atividade 10): valores, igualdade da arvore desacucarada
+#    com programas do nucleo escritos a mao e pares aleatorios acucar/nucleo;
+#  - arrays (Projeto Final): valores, erros de limite em execucao (codigo 2 no
+#    assembly e no interpretador), erros de compilacao, programas grandes e
+#    aleatorios;
+#  - programas grandes e aleatorios sao gerados na hora.
+# Pode rodar de qualquer lugar; exige `make` antes, alem de `as` e `ld` (Linux x86-64).
 set -u
 
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ mkdir -p "$OUT"
 
 fail=0
 
-# run_asm <file.fun>: compiles, assembles, links and runs; prints the output.
+# run_asm <arquivo.fun>: compila, monta, liga e executa; imprime a saida.
 run_asm() {
     name="$(basename "$1" .fun)"
     "$BIN" "$1" >/dev/null || return 1
@@ -44,7 +44,7 @@ check_valid() {
     fi
 }
 
-# check_invalid <file> <lexico|sintatico|semantico>
+# check_invalid <arquivo> <lexico|sintatico|semantico>
 check_invalid() {
     file="$1"; kind="$2"
     msg="$("$BIN" "$file" 2>&1 >/dev/null)"
@@ -256,11 +256,11 @@ while [ $i -lt 40 ]; do
         cur = nf; ctxp = 0; ctxl = 0
         print "main {"
         for (s = 0; s < 6; s++) stmt(0)
-        # the result mixes every global, so any wrong side effect shows up
+        # o resultado mistura todas as globais, entao qualquer efeito errado aparece
         print "return v0 + v1 * 3 + v2 * 5 + v3 * 7 + " expr(3) ";"
         print "}"
     }
-    # variable leaf: global, local or parameter of the current function
+    # folha variavel: global, local ou parametro da funcao atual
     function leaf(   r) {
         r = rand()
         if (ctxp > 0 && r < 0.3) return "p" int(rand() * ctxp)
@@ -268,8 +268,8 @@ while [ $i -lt 40 ]; do
         if (r < 0.8) return "v" int(rand() * 4)
         return int(rand() * 10)
     }
-    # call to a previous function; arguments are one level shallower, so
-    # the recursion always ends
+    # chamada a uma funcao anterior; os argumentos sao um nivel mais rasos, entao
+    # a recursao sempre termina
     function call(d,   g, s, a) {
         if (cur == 0 || d <= 0) return leaf()
         g = int(rand() * cur)
@@ -286,7 +286,7 @@ while [ $i -lt 40 ]; do
         if (op == "=") op = "=="
         return "(" expr(d - 1) " " op " " expr(d - 1) ")"
     }
-    # statement inside a function: assignment to a local or global, or if
+    # comando dentro de funcao: atribuicao a local ou global, ou if
     function fstmt(   t, n) {
         t = int(rand() * 3)
         if (t == 0) { print "v" int(rand() * 4) " = " expr(2) ";"; return }

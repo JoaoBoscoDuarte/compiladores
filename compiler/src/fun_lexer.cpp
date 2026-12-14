@@ -44,8 +44,8 @@ std::string token_type_name(TokenType tipo) {
     return "?";
 }
 
-// true for the whitespace characters we skip between tokens (space, tab,
-// newline, carriage return).
+// true para os caracteres em branco que pulamos entre tokens (espaco, tab,
+// nova linha, retorno de carro).
 static bool is_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
@@ -75,9 +75,9 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
             while (i < n && std::isdigit(static_cast<unsigned char>(source[i]))) {
                 i++;
             }
-            // A digit run immediately followed by a letter (e.g. "237axy")
-            // is a lexical error, not a number token followed by an
-            // identifier: <num> is only digits.
+            // Uma sequencia de digitos seguida direto de letra (ex.: "237axy")
+            // e erro lexico, e nao um numero seguido de um identificador:
+            // <num> tem apenas digitos.
             if (i < n && is_letra(source[i])) {
                 error = {i, source[i]};
                 return false;
@@ -92,7 +92,7 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
                 i++;
             }
             std::string lexema = source.substr(start, i - start);
-            // Keywords follow the identifier rules; test the lexeme first.
+            // Palavras-chave seguem as regras de identificador; teste o lexema antes.
             TokenType tipo = TokenType::Identificador;
             if (lexema == "if") tipo = TokenType::If;
             else if (lexema == "else") tipo = TokenType::Else;
@@ -106,12 +106,12 @@ bool tokenize(const std::string& source, std::vector<Token>& tokens, LexError& e
             continue;
         }
 
-        // Two-character operators (maximal munch): '==' is equality, the
-        // others belong to the syntactic-sugar extensions. A lone '&' or '|'
-        // is still a lexical error.
+        // Operadores de dois caracteres (maior casamento): '==' e igualdade, os
+        // outros sao das extensoes de acucar sintatico. Um '&' ou '|' sozinho
+        // continua sendo erro lexico.
         if (i + 1 < n) {
             char d = source[i + 1];
-            TokenType dois = TokenType::Igual; // placeholder, only used when matched
+            TokenType dois = TokenType::Igual; // valor provisorio, so usado quando casa
             bool achou = true;
             if (c == '=' && d == '=') dois = TokenType::IgualIgual;
             else if (c == '+' && d == '=') dois = TokenType::MaisIgual;

@@ -3,12 +3,12 @@
 
 #include "fun_ast.hpp"
 
-// Syntactic-sugar removal ("desugaring"). Runs after the semantic analysis
-// and before the interpreter / code generator, rewriting the tree in place
-// so that only core nodes are left (the generator is not aware of any
-// extension):
+// Remocao de acucar sintatico ("desugaring"). Roda depois da analise semantica
+// e antes do interpretador / gerador de codigo, reescrevendo a arvore no lugar
+// para sobrarem so nos do nucleo (o gerador nao sabe de nenhuma
+// extensao):
 //
-//   v op= E            ->  v = v op (E)               (op is + - * /)
+//   v op= E            ->  v = v op (E)               (op e + - * /)
 //   v++   /   v--      ->  v = v + 1   /   v = v - 1
 //   A <= B             ->  (A > B) == 0
 //   A >= B             ->  (A < B) == 0
@@ -16,13 +16,13 @@
 //   !A                 ->  A == 0
 //   A && B             ->  ((A == 0) + (B == 0)) == 0
 //   A || B             ->  ((A == 0) + (B == 0)) < 2
-//   if E { C }         ->  if E { C } else { }        (done by the parser: empty else)
+//   if E { C }         ->  if E { C } else { }        (feito pelo parser: else vazio)
 //   var x;             ->  var x = 0;
 //   for (I; E; P) { C }  ->  I; while E { C P }
 //
-// Every operand is evaluated exactly once (see README: this is why the
-// forms for <=, >=, && and || differ from the ones suggested in the guide,
-// which repeat the operands and only hold for 0/1 values).
+// Cada operando e avaliado exatamente uma vez (ver README: por isso as formas de
+// <=, >=, && e || sao diferentes das sugeridas no enunciado, que repetem os
+// operandos e so valem para valores 0/1).
 void desugar(Programa& programa);
 
 #endif

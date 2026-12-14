@@ -8,7 +8,7 @@ std::unique_ptr<Exp> bin(char op, std::unique_ptr<Exp> esq, std::unique_ptr<Exp>
     return std::make_unique<OpBin>(op, std::move(esq), std::move(dir));
 }
 
-// x == 0 (1 when x is zero, 0 otherwise): the logical negation of any value.
+// x == 0 (1 quando x e zero, 0 caso contrario): a negacao logica de qualquer valor.
 std::unique_ptr<Exp> eh_zero(std::unique_ptr<Exp> x) { return bin('=', std::move(x), konst(0)); }
 
 std::unique_ptr<Exp> exp(std::unique_ptr<Exp> e) {
@@ -37,7 +37,7 @@ std::unique_ptr<Exp> exp(std::unique_ptr<Exp> e) {
                 return eh_zero(bin('+', eh_zero(std::move(esq)), eh_zero(std::move(dir))));
             case '|': // A || B  ->  ((A == 0) + (B == 0)) < 2
                 return bin('<', bin('+', eh_zero(std::move(esq)), eh_zero(std::move(dir))), konst(2));
-            default:  // core operator: keep the node, children already rewritten
+            default:  // operador do nucleo: mantem o no, filhos ja reescritos
                 b->esq = std::move(esq);
                 b->dir = std::move(dir);
                 return e;
@@ -48,8 +48,8 @@ std::unique_ptr<Exp> exp(std::unique_ptr<Exp> e) {
 
 void bloco(Bloco& b);
 
-// Rewrites one command, appending the result (possibly several commands, as
-// for 'for') to `out`.
+// Reescreve um comando, acrescentando o resultado (talvez varios comandos,
+// como no 'for') em `out`.
 void cmd(std::unique_ptr<Cmd> c, Bloco& out) {
     if (Atrib* a = dynamic_cast<Atrib*>(c.get())) {
         a->exp = exp(std::move(a->exp));
@@ -60,8 +60,8 @@ void cmd(std::unique_ptr<Cmd> c, Bloco& out) {
         ai->exp = exp(std::move(ai->exp));
         out.push_back(std::move(c));
     } else if (CompoundAssign* comp = dynamic_cast<CompoundAssign*>(c.get())) {
-        // v op= E  ->  v = v op (E): the operator is applied to the whole tree of E,
-        // so the precedence of E's own operators is kept.
+        // v op= E  ->  v = v op (E): o operador se aplica a arvore inteira de E,
+        // entao a precedencia dos operadores de E e mantida.
         out.push_back(std::make_unique<Atrib>(
             comp->nome, comp->posicao,
             bin(comp->op, std::make_unique<VarRef>(comp->nome, comp->posicao), exp(std::move(comp->exp)))));
@@ -96,7 +96,7 @@ void bloco(Bloco& b) {
 
 void decl(Decl& d) {
     // var x;  ->  var x = 0;
-    if (d.array()) return; // "var a[n];": no initializer (all zeros)
+    if (d.array()) return; // "var a[n];": sem inicializador (tudo zero)
     d.exp = d.exp ? exp(std::move(d.exp)) : konst(0);
 }
 

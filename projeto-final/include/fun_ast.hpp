@@ -8,31 +8,31 @@
 #include <unordered_map>
 #include <vector>
 
-// Interpreter environment: variable name -> value.
+// Ambiente do interpretador: nome da variavel -> valor.
 using Env = std::unordered_map<std::string, long long>;
-// Arrays: name -> elements (fixed size, zero-initialized).
+// Arrays: nome -> elementos (tamanho fixo, iniciados com zero).
 using Arrs = std::unordered_map<std::string, std::vector<long long>>;
 
-// Out-of-bounds array access at run time. The generated code ends the program
-// with exit status 2 and a message on stderr; the interpreter does the same.
+// Acesso a array fora dos limites em tempo de execucao. O codigo gerado termina
+// o programa com codigo 2 e mensagem em stderr; o interpretador faz o mesmo.
 struct ErroLimite : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
 struct FunDecl;
 
-// Execution context of the interpreter: the declared functions, the global
-// variables and, while running a function body, that call's own locals and
-// parameters (which hide globals with the same name).
+// Contexto de execucao do interpretador: as funcoes declaradas, as variaveis
+// globais e, enquanto executa o corpo de uma funcao, os locais e parametros
+// daquela chamada (que escondem as globais de mesmo nome).
 struct Ctx {
     const std::unordered_map<std::string, const FunDecl*>& funcs;
     Env& globais;
-    Env* locais; // nullptr outside functions (global initializers, main)
+    Env* locais; // nullptr fora de funcoes (inicializadores globais, main)
     Arrs& arr_globais;
-    Arrs* arr_locais; // arrays of the running function (nullptr outside functions)
+    Arrs* arr_locais; // arrays da funcao em execucao (nullptr fora de funcoes)
 
-    // Element `i` of array `nome` (a local array hides a global one), after
-    // the bounds check 0 <= i < size.
+    // Elemento `i` do array `nome` (um array local esconde um global), depois
+    // de checar o limite 0 <= i < tamanho.
     long long& elem(const std::string& nome, long long i) const {
         std::vector<long long>* v = nullptr;
         if (arr_locais != nullptr) {
@@ -63,10 +63,10 @@ struct Ctx {
     }
 };
 
-// Abstract syntax tree for expressions in Fun: a constant, a binary
-// operation, a reference to a variable or a function call. There is no boolean
-// type: comparisons yield 1 (true) or 0 (false), and any non-zero value
-// counts as true in conditions.
+// Arvore sintatica abstrata das expressoes em Fun: uma constante, uma operacao
+// binaria, uma referencia a variavel ou uma chamada de funcao. Nao existe tipo
+// booleano: comparacoes resultam 1 (verdadeiro) ou 0 (falso), e qualquer valor
+// diferente de zero conta como verdadeiro nas condicoes.
 class Exp {
 public:
     virtual ~Exp() = default;
@@ -83,8 +83,8 @@ public:
     std::string to_string() const override { return std::to_string(valor); }
 };
 
-// A reference to a variable by name. `posicao` is the token's offset in the
-// source, kept around for semantic-error messages ("variavel nao declarada").
+// Referencia a uma variavel pelo nome. `posicao` e o deslocamento do token no
+// fonte, guardado para as mensagens de erro semantico ("variavel nao declarada").
 class VarRef : public Exp {
 public:
     std::string nome;
@@ -95,7 +95,7 @@ public:
     std::string to_string() const override { return nome; }
 };
 
-// Array element read: <id> '[' <exp> ']'. The index is checked at run time.
+// Leitura de elemento de array: <id> '[' <exp> ']'. O indice e checado na execucao.
 class Indice : public Exp {
 public:
     std::string nome;
@@ -110,9 +110,9 @@ public:
 
 class OpBin : public Exp {
 public:
-    // Core operators: '+', '-', '*', '/', '<', '>' and '=' (the '==' comparison).
-    // Syntactic-sugar operators, rewritten by desugar() before evaluation or
-    // code generation: 'l' ('<='), 'g' ('>='), '&' ('&&') and '|' ('||').
+    // Operadores do nucleo: '+', '-', '*', '/', '<', '>' e '=' (a comparacao '==').
+    // Operadores de acucar sintatico, reescritos por desugar() antes da execucao
+    // ou da geracao de codigo: 'l' ('<='), 'g' ('>='), '&' ('&&') e '|' ('||').
     char op;
     std::unique_ptr<Exp> esq;
     std::unique_ptr<Exp> dir;
@@ -121,10 +121,10 @@ public:
         : op(op_), esq(std::move(esq_)), dir(std::move(dir_)) {}
 
     long long eval(Ctx& ctx) const override {
-        // The generated code evaluates the right operand of a comparison
-        // first (see fun_codegen.cpp); arithmetic goes left to right. This only
-        // matters when a call changes a global variable, and keeping the
-        // interpreter in the same order keeps it equal to the assembly.
+        // O codigo gerado avalia primeiro o operando direito de uma comparacao
+        // (ver fun_codegen.cpp); a aritmetica vai da esquerda para a direita. Isso so
+        // importa quando uma chamada muda uma variavel global, e manter o interpretador
+        // na mesma ordem o deixa igual ao assembly.
         long long a, b;
         if (op == '<' || op == '>' || op == '=') {
             b = dir->eval(ctx);
@@ -133,8 +133,8 @@ public:
             a = esq->eval(ctx);
             b = dir->eval(ctx);
         }
-        // + - * wrap around on overflow (like the generated machine code)
-        // instead of being undefined behaviour in C++.
+        // + - * dao a volta no estouro (como o codigo de maquina gerado)
+        // em vez de serem comportamento indefinido em C++.
         using U = unsigned long long;
         switch (op) {
             case '+': return static_cast<long long>(static_cast<U>(a) + static_cast<U>(b));
@@ -145,7 +145,7 @@ public:
             case '>': return a > b;
             case '=': return a == b;
         }
-        // 'l', 'g', '&' and '|' never get here: desugar() removed them.
+        // 'l', 'g', '&' e '|' nunca chegam aqui: desugar() os removeu.
         throw std::logic_error("operador de acucar sintatico nao desacucarado");
     }
 
@@ -160,11 +160,11 @@ public:
     }
 };
 
-// Unary operator (syntactic sugar): '-' (negation) or '!' (logical not).
-// Rewritten by desugar() into '0 - A' and 'A == 0'.
+// Operador unario (acucar sintatico): '-' (negacao) ou '!' (nao logico).
+// Reescrito por desugar() como '0 - A' e 'A == 0'.
 class Unario : public Exp {
 public:
-    char op; // '-' or '!'
+    char op; // '-' ou '!'
     std::unique_ptr<Exp> exp;
     Unario(char op_, std::unique_ptr<Exp> exp_) : op(op_), exp(std::move(exp_)) {}
 
@@ -174,7 +174,7 @@ public:
     std::string to_string() const override { return std::string(1, op) + exp->to_string(); }
 };
 
-// <fun> ::= <id> '(' <params>? ')'  (a call; defined below, needs FunDecl)
+// <fun> ::= <id> '(' <params>? ')'  (chamada; definida abaixo, precisa de FunDecl)
 class Call : public Exp {
 public:
     std::string nome;
@@ -194,12 +194,12 @@ public:
     }
 };
 
-// Commands: assignment, conditional (with mandatory else) and loop.
+// Comandos: atribuicao, condicional (com else obrigatorio) e laco.
 class Cmd {
 public:
     virtual ~Cmd() = default;
     virtual void exec(Ctx& ctx) const = 0;
-    // Prints the command as an indented tree (used by --tree).
+    // Imprime o comando como arvore indentada (usado por --tree).
     virtual void print(std::ostream& out, int indent) const = 0;
 };
 
@@ -209,7 +209,7 @@ using Bloco = std::vector<std::unique_ptr<Cmd>>;
 class Atrib : public Cmd {
 public:
     std::string nome;
-    size_t posicao; // offset of the variable on the left-hand side
+    size_t posicao; // posicao da variavel do lado esquerdo
     std::unique_ptr<Exp> exp;
     Atrib(std::string nome_, size_t posicao_, std::unique_ptr<Exp> exp_)
         : nome(std::move(nome_)), posicao(posicao_), exp(std::move(exp_)) {}
@@ -220,8 +220,8 @@ public:
     }
 };
 
-// <atrib> ::= <id> '[' <exp> ']' '=' <exp> ';'   (array element assignment)
-// The index is evaluated (and checked) first, then the value.
+// <atrib> ::= <id> '[' <exp> ']' '=' <exp> ';'   (atribuicao a elemento de array)
+// O indice e avaliado (e checado) primeiro, depois o valor.
 class AtribIdx : public Cmd {
 public:
     std::string nome;
@@ -233,7 +233,7 @@ public:
 
     void exec(Ctx& ctx) const override {
         long long i = idx->eval(ctx);
-        ctx.elem(nome, i); // bounds check before the value is computed
+        ctx.elem(nome, i); // checa o limite antes de calcular o valor
         long long v = exp->eval(ctx);
         ctx.elem(nome, i) = v;
     }
@@ -285,10 +285,10 @@ public:
     }
 };
 
-// Syntactic-sugar commands. They only exist between parsing and desugar():
-// the interpreter and the code generator never see them.
+// Comandos de acucar sintatico. So existem entre o parser e o desugar():
+// o interpretador e o gerador de codigo nunca os veem.
 
-// <id> op= <exp> ';'   (op is '+', '-', '*' or '/')  ->  id = id op (exp);
+// <id> op= <exp> ';'   (op e '+', '-', '*' ou '/')  ->  id = id op (exp);
 class CompoundAssign : public Cmd {
 public:
     std::string nome;
@@ -309,7 +309,7 @@ class IncDec : public Cmd {
 public:
     std::string nome;
     size_t posicao;
-    char op; // '+' or '-'
+    char op; // '+' ou '-'
     IncDec(std::string nome_, size_t posicao_, char op_)
         : nome(std::move(nome_)), posicao(posicao_), op(op_) {}
 
@@ -318,7 +318,7 @@ public:
 };
 
 // 'for' '(' I ';' E ';' P ')' '{' C '}'   ->   I; while E { C P }
-// (I and P are simple assignments: '=', 'op=', '++' or '--')
+// (I e P sao atribuicoes simples: '=', 'op=', '++' ou '--')
 class For : public Cmd {
 public:
     std::unique_ptr<Cmd> init;
@@ -332,13 +332,13 @@ public:
     void print(std::ostream&, int) const override { throw std::logic_error("for nao desacucarado"); }
 };
 
-// <vardecl> ::= 'var' <id> ('=' <exp>)? ';'  (global or local to a function)
-// `exp` is null for "var x;" until desugar() turns it into "var x = 0;".
-// Array declaration: 'var' <id> '[' <num> ']' ';'  (tam >= 0, elements start at 0;
-// `exp` is null). For a scalar, tam == -1.
+// <vardecl> ::= 'var' <id> ('=' <exp>)? ';'  (global ou local de funcao)
+// `exp` e nulo para "var x;" ate desugar() transformar em "var x = 0;".
+// Declaracao de array: 'var' <id> '[' <num> ']' ';'  (tam >= 0, elementos comecam
+// em 0; `exp` e nulo). Para variavel simples, tam == -1.
 struct Decl {
     std::string nome;
-    size_t posicao; // offset of the declared name
+    size_t posicao; // posicao do nome declarado
     std::unique_ptr<Exp> exp;
     long long tam = -1;
     bool array() const { return tam >= 0; }
@@ -375,8 +375,8 @@ struct FunDecl {
     }
 };
 
-// A top-level declaration, in source order: a global variable (fun == null)
-// or a function. Order matters: a declaration only sees what came before it.
+// Uma declaracao de topo, na ordem do fonte: variavel global (fun == null)
+// ou funcao. A ordem importa: uma declaracao so ve o que veio antes dela.
 struct Declaracao {
     Decl var;
     std::unique_ptr<FunDecl> fun;
@@ -389,9 +389,9 @@ struct Programa {
     std::unique_ptr<Exp> exp_final;
 };
 
-// Call: arguments are evaluated right to left (the order they are pushed on
-// the stack by the generated code), then a fresh frame holds the parameters
-// and locals of this activation (so recursion works).
+// Chamada: os argumentos sao avaliados da direita para a esquerda (a ordem em
+// que o codigo gerado os empilha), depois um quadro novo guarda os parametros
+// e locais desta ativacao (por isso a recursao funciona).
 inline long long Call::eval(Ctx& ctx) const {
     const FunDecl& f = *ctx.funcs.at(nome);
     std::vector<long long> valores(args.size());

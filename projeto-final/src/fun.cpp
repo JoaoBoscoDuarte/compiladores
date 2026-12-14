@@ -15,10 +15,10 @@
 #include "fun_parser.hpp"
 #include "fun_semantic.hpp"
 
-// The interpreter recurses on the C++ stack, so deeply recursive Fun programs
-// (that run fine as assembly) would overflow the default 8 MB stack. Raise
-// the soft limit (up to 1 GB, or the hard limit) and re-execute once; after
-// the re-exec the limit is already high, so this does not loop.
+// O interpretador faz a recursao do programa Fun usando a pilha do C++, entao
+// recursoes muito profundas estourariam a pilha padrao de 8 MB. Aumenta o
+// limite atual (ate 1 GB, ou o limite maximo) e reexecuta o compilador uma vez;
+// na segunda execucao o limite ja esta alto, por isso nao entra em laco.
 static void ensure_big_stack(char* const argv[]) {
     const rlim_t want = rlim_t(1) << 30;
     struct rlimit rl;
@@ -55,10 +55,18 @@ static void print_usage(const char* prog) {
               << "  --asm     gera o assembly x86-64 em asm/<nome>.s\n";
 }
 
+// Ponto de partida do compilador. argc = quantas palavras foram digitadas no
+// terminal; argv = a lista delas (argv[0] e o nome do proprio programa).
 int main(int argc, char const* argv[]) {
+    // 1) Anotar o que o usuario pediu: uma caixinha sim/nao para cada opcao e o
+    //    nome do arquivo. Tudo comeca desligado / vazio.
     bool opt_tokens = false, opt_tree = false, opt_eval = false, opt_asm = false;
     std::string input_path;
 
+    // Olha cada palavra digitada (comeca em 1 para pular o nome do programa).
+    // strcmp devolve 0 quando os dois textos sao iguais.
+    // Palavra com "--" desconhecida e erro; sem "--" e o nome do arquivo
+    // (so pode haver um).
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--tokens") == 0) opt_tokens = true;
         else if (std::strcmp(argv[i], "--tree") == 0) opt_tree = true;
@@ -77,25 +85,32 @@ int main(int argc, char const* argv[]) {
         }
     }
 
+    // 2) Conferir o pedido. Sem arquivo nao ha o que compilar.
     if (input_path.empty()) {
         std::cerr << "Error: No file specified" << std::endl;
         print_usage(argv[0]);
         return 1;
     }
+    // Nenhuma opcao pedida: o padrao e gerar o assembly (--asm).
     if (!opt_tokens && !opt_tree && !opt_eval && !opt_asm) {
         opt_asm = true;
     }
 
+    // So o interpretador precisa de pilha maior (recursao profunda).
     if (opt_eval) {
         ensure_big_stack(const_cast<char* const*>(argv));
     }
 
+    // 3) Ler o arquivo inteiro para a variavel "source".
     std::string source;
     if (!read_file(input_path, source)) {
         return 1;
     }
 
     // Analise lexica.
+    // 4) Cortar o texto em tokens (palavras, numeros e simbolos).
+    //    tokenize preenche "tokens"; se achar um caractere invalido, preenche
+    //    "lex_error" e devolve false, e o compilador para aqui.
     std::vector<Token> tokens;
     LexError lex_error;
     if (!tokenize(source, tokens, lex_error)) {
@@ -104,6 +119,7 @@ int main(int argc, char const* argv[]) {
         return 1;
     }
 
+    // Com --tokens, mostra a lista: <tipo, "texto", posicao no arquivo>.
     if (opt_tokens) {
         std::cout << "-- tokens --" << std::endl;
         for (const Token& tok : tokens) {
@@ -175,7 +191,7 @@ int main(int argc, char const* argv[]) {
             std::cout << programa.exp_final->eval(ctx) << std::endl;
         } catch (const ErroLimite& e) {
             std::cerr << "Erro de execucao: " << e.what() << std::endl;
-            return 2; // same exit status as the generated code
+            return 2; // mesmo codigo de saida do programa compilado
         } catch (const std::runtime_error& e) {
             std::cerr << "Erro de execucao: " << e.what() << std::endl;
             return 1;

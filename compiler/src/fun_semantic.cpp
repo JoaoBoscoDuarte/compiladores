@@ -3,29 +3,29 @@
 
 namespace {
 
-// Global symbol table entry: a variable, or a function with its number of
-// formal parameters.
+// Entrada da tabela de simbolos global: uma variavel, ou uma funcao com seu
+// numero de parametros formais.
 struct Simbolo {
     bool funcao;
     size_t aridade;
-    long long tam = -1; // array size (>= 0), or -1 for a scalar variable
+    long long tam = -1; // tamanho do array (>= 0), ou -1 para variavel simples
 };
 using Globais = std::unordered_map<std::string, Simbolo>;
-// Parameters and local variables of a function: name -> array size, or -1
-// for a scalar.
+// Parametros e variaveis locais de uma funcao: nome -> tamanho do array, ou -1
+// para variavel simples.
 using Locais = std::unordered_map<std::string, long long>;
 
-// Largest array allowed (a local one lives on the stack, 8 bytes per element).
+// Maior array permitido (um local fica na pilha, 8 bytes por elemento).
 constexpr long long kTamanhoMaximo = 100000;
 
-// Thrown internally to unwind back to check_program() on the first error;
-// kept private to this file.
+// Lancada internamente para voltar ate check_program() no primeiro erro;
+// fica restrita a este arquivo.
 struct CheckFailure {
     SemanticError error;
 };
 
-// Where names are resolved: the local table first (null inside main and in
-// global initializers), then the global one.
+// Onde os nomes sao procurados: primeiro na tabela local (nula dentro do main
+// e nos inicializadores globais), depois na global.
 struct Escopo {
     const Globais& globais;
     const Locais* locais;
@@ -35,8 +35,8 @@ struct Escopo {
     throw CheckFailure{{posicao, mensagem}};
 }
 
-// Size of the array `nome` (a local hides a global); fails if `nome` is not
-// declared, is a function or is a scalar variable.
+// Tamanho do array `nome` (um local esconde um global); falha se `nome` nao foi
+// declarado, e funcao ou e variavel simples.
 long long tamanho_array(const std::string& nome, size_t posicao, const Escopo& escopo) {
     if (escopo.locais != nullptr) {
         auto l = escopo.locais->find(nome);
@@ -54,7 +54,7 @@ long long tamanho_array(const std::string& nome, size_t posicao, const Escopo& e
     return it->second.tam;
 }
 
-// An index written as a constant ('3' or '-3') is checked at compile time.
+// Indice escrito como constante ('3' ou '-3') e checado na compilacao.
 void check_indice_constante(const Exp& idx, long long tam, const std::string& nome, size_t posicao) {
     long long v;
     if (const Const* c = dynamic_cast<const Const*>(&idx)) {
@@ -122,13 +122,13 @@ void check_exp(const Exp& exp, const Escopo& escopo) {
         check_exp(*un->exp, escopo);
         return;
     }
-    // Const: nothing to check.
+    // Const: nada a conferir.
 }
 
 void check_bloco(const Bloco& bloco, const Escopo& escopo);
 
-// Assignment never creates a variable: the target must be a local or a
-// global variable (never a function). Used by every assignment form
+// Atribuicao nunca cria variavel: o alvo tem que ser uma variavel local ou
+// global (nunca uma funcao). Usada por todas as formas de atribuicao
 // ('=', 'op=', '++', '--').
 void check_alvo(const std::string& nome, size_t posicao, const Escopo& escopo) {
     if (escopo.locais != nullptr) {
@@ -209,10 +209,10 @@ void check_funcao(const FunDecl& fun, const Globais& globais) {
             fail(p.posicao, "parametro '" + p.nome + "' repetido na funcao '" + fun.nome + "'");
         }
     }
-    // A local initializer only sees the parameters and the locals declared
-    // before it.
+    // Um inicializador local so ve os parametros e os locais declarados
+    // antes dele.
     for (const Decl& d : fun.locais) {
-        if (d.exp) check_exp(*d.exp, escopo); // null: "var x;" (sugar for "= 0") or an array
+        if (d.exp) check_exp(*d.exp, escopo); // nulo: "var x;" (acucar para "= 0") ou um array
         check_tamanho(d);
         if (!locais.emplace(d.nome, d.tam).second) {
             fail(d.posicao, "variavel '" + d.nome + "' ja foi declarada na funcao '" + fun.nome + "'");
@@ -234,11 +234,11 @@ bool check_program(const Programa& programa, SemanticError& error) {
                 if (globais.count(fun.nome) > 0) {
                     fail(fun.posicao, "'" + fun.nome + "' ja foi declarado");
                 }
-                // Entered before the body so the function can call itself.
+                // Entra antes do corpo para a funcao poder chamar a si mesma.
                 globais[fun.nome] = {true, fun.params.size(), -1};
                 check_funcao(fun, globais);
             } else {
-                if (d.var.exp) check_exp(*d.var.exp, global); // null: "var x;" or an array
+                if (d.var.exp) check_exp(*d.var.exp, global); // nulo: "var x;" ou um array
                 check_tamanho(d.var);
                 if (globais.count(d.var.nome) > 0) {
                     fail(d.var.posicao, "'" + d.var.nome + "' ja foi declarado");

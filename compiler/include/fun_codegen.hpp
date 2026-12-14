@@ -5,15 +5,15 @@
 #include <ostream>
 #include <string>
 
-// Emits the full program: .bss section with one .lcomm per global
-// variable, then .text with _start (global initializers, the main block and
-// its return expression), followed by the code of every function and the
-// runtime. See fun_codegen.cpp for the translation scheme and the calling
-// convention.
+// Emite o programa completo: secao .bss com um .lcomm por variavel global,
+// depois .text com _start (inicializadores globais, o bloco main e sua
+// expressao de retorno), seguido do codigo de cada funcao e do runtime.
+// Ver em fun_codegen.cpp o esquema de traducao e a convencao de
+// chamada.
 void generate_program(const Programa& programa, std::ostream& out);
 
-// Writes the program's assembly to asm/<input-file-basename>.s, creating
-// the directory if needed. Returns false (and logs to stderr) on I/O error.
+// Grava o assembly do programa em asm/<nome-do-arquivo>.s, criando o
+// diretorio se preciso. Devolve false (e avisa em stderr) em erro de E/S.
 bool generate_assembly_file(const std::string& input_file_path, const Programa& programa,
                              std::string& output_path);
 
