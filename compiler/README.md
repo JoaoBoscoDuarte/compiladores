@@ -21,6 +21,9 @@ return a[3] * 2;        // leitura de um elemento (expressão; o índice pode se
 - Array global: `.lcomm var_a, 8*N`. Array local: N posições seguidas do quadro
   da função, zeradas na entrada (`rep stosq`). O elemento `a[i]` é lido/escrito
   em `base(,%rax,8)`, com o índice já verificado.
+- A pilha do programa compilado é a do sistema (8 MB por padrão): recursão muito
+  profunda ou muitos arrays locais grandes terminam em *segmentation fault*
+  (`ulimit -s unlimited` contorna).
 - O índice é calculado antes do valor (`a[f()] = g()` chama `f` primeiro).
 - Um array local esconde uma variável global de mesmo nome. Arrays têm que ser
   usados sempre com índice: não podem ser atribuídos, passados como argumento,

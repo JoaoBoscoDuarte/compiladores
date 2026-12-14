@@ -101,7 +101,7 @@ Linguagem com **funções**: parâmetros, variáveis locais, recursão e variáv
 - Variáveis locais são declaradas **no início** da função (antes dos comandos).
 - Uma função só pode chamar funções **declaradas antes** dela (ou a si mesma). Isso dispensa protótipos e torna a análise semântica de uma passada só. Consequência: **recursão mútua não é aceita** (`par`/`impar` gera erro semântico).
 - Chamada de função: argumentos empilhados da **direita para a esquerda**; quem chamou desempilha. Cada ativação tem seu próprio quadro de pilha (por isso a recursão funciona).
-- Um ajuste feito depois (auditoria): o interpretador usa a pilha do C++ para recursão do programa Fun; recursão muito profunda (mais de ~15 mil níveis) estourava a pilha só no `--eval`. A solução foi `ensure_big_stack` (seção 6.1). O assembly nunca teve esse problema.
+- Um ajuste feito depois (auditoria): o interpretador usa a pilha do C++ para recursão do programa Fun; recursão muito profunda (mais de ~15 mil níveis) estourava a pilha só no `--eval`. A solução foi `ensure_big_stack` (seção 6.1). O programa compilado usa a pilha do sistema (8 MB por padrão): também estoura, mas bem mais tarde (um milhão de níveis, por exemplo).
 
 ## 2.2 Atividade 10 — açúcar sintático
 
@@ -373,7 +373,7 @@ Convenção desta seção: para cada arquivo, primeiro **o que ele faz**, depois
 **Como funciona:**
 
 1. **Opções** (combináveis): `--tokens`, `--tree`, `--eval`, `--asm`. Qualquer opção desconhecida, mais de um arquivo ou nenhum arquivo é erro (imprime o uso e sai com 1). **Sem nenhuma opção, equivale a `--asm`.**
-2. **`ensure_big_stack`** (só com `--eval`): o interpretador implementa a recursão do programa Fun com a **pilha do próprio C++**. Um programa Fun recursivo com mais de uns 15 mil níveis estouraria a pilha de 8 MB do processo (o assembly não tem esse problema, pois usa a pilha do sistema e o limite é bem maior). A função lê o limite de pilha (`getrlimit`), sobe o limite "mole" até 1 GB (ou o limite "duro", se menor) com `setrlimit` e **se re-executa** (`execv("/proc/self/exe", argv)`), porque o limite de pilha só vale para um processo novo. Depois da reexecução o limite já está alto e a função retorna sem fazer nada, então não entra em laço. Há um teste com 100 mil níveis de recursão (`5000050000`) e já se testou 1 milhão.
+2. **`ensure_big_stack`** (só com `--eval`): o interpretador implementa a recursão do programa Fun com a **pilha do próprio C++**. Um programa Fun recursivo com mais de uns 15 mil níveis estouraria a pilha de 8 MB do processo (o programa compilado usa a pilha do sistema, também de 8 MB, mas seus quadros são bem menores: aguenta cerca de 200 mil níveis simples; ver limitações na seção 12). A função lê o limite de pilha (`getrlimit`), sobe o limite "mole" até 1 GB (ou o limite "duro", se menor) com `setrlimit` e **se re-executa** (`execv("/proc/self/exe", argv)`), porque o limite de pilha só vale para um processo novo. Depois da reexecução o limite já está alto e a função retorna sem fazer nada, então não entra em laço. Há um teste com 100 mil níveis de recursão (`5000050000`) e já se testou 1 milhão.
 3. **`read_file`** lê o arquivo inteiro numa `std::string`.
 4. **Léxico:** `tokenize(source, tokens, lex_error)`. Em erro: `Erro lexico na posicao N: caractere inesperado 'c'` e sai com 1. Com `--tokens`, imprime `<Tipo, "lexema", posicao>` por token.
 5. **Sintático:** `parse(tokens, programa, syntax_error)`. Em erro: `Erro sintatico na posicao N: <mensagem>`.
@@ -905,7 +905,7 @@ Pontos para destacar: o `x` ficou **depois** do array no quadro (deslocamento 24
 
 ## 9.1 O script: `tests/run_fun_tests.sh`
 
-Um único script (shell POSIX), executado de dentro da pasta do projeto depois do `make`. Ele **não precisa de nenhum framework**: usa o próprio compilador, `as`, `ld` e `awk`. Termina com `Todos os testes passaram.` (código 0) ou `HOUVE FALHAS.` (código 1), e cada verificação imprime uma linha `ok ...` ou `FAIL ...`. Total atual: **368 verificações**, todas passando.
+Um único script (shell POSIX), executado de dentro da pasta do projeto depois do `make`. Ele **não precisa de nenhum framework**: usa o próprio compilador, `as`, `ld` e `awk`. Termina com `Todos os testes passaram.` (código 0) ou `HOUVE FALHAS.` (código 1), e cada verificação imprime uma linha `ok ...` ou `FAIL ...`. Total atual: **369 verificações**, todas passando.
 
 **Funções auxiliares do script:**
 
@@ -922,6 +922,7 @@ Cada arquivo é um programa pequeno com o resultado esperado conferido à mão. 
 | Arquivo | Esperado | O que testa |
 |---|---|---|
 | `fun_minimo` | 42 | Menor programa: `main { return 7 * 6; }` |
+| `fun_menor_inteiro` | -9223372036854775808 | Estouro até o menor inteiro de 64 bits: confere que `imprime_num` o imprime certo |
 | `fun_abs` | 1705 | Função com `if/else`; `abs(-17)*100 + abs(5)` |
 | `fun_fib` | 89 | Fibonacci recursivo (`fib(10)`) |
 | `fun_locais_pdf` | 131714583 | Exemplo `f(x)` com locais, do enunciado da atividade 9 (confere deslocamentos de parâmetro e locais) |
@@ -1025,10 +1026,10 @@ Cada arquivo é um programa pequeno com o resultado esperado conferido à mão. 
 
 | Grupo | Verificações |
 |---|---|
-| Atividade 9 (base: valores, inválidos, grandes, 40 aleatórios) | 116 |
+| Atividade 9 (base: valores, inválidos, grandes, 40 aleatórios) | 117 |
 | Atividade 10 (açúcar: valores, árvores, inválidos, grandes, 40 pares ×2) | 143 |
 | Projeto final (arrays: valores, limites, inválidos, grandes, 40 aleatórios) | 109 |
-| **Total** | **368** |
+| **Total** | **369** |
 
 ## 9.6 Validações extras feitas fora do script
 
@@ -1456,7 +1457,7 @@ roda() { ./bin/fun "$1" >/dev/null && n=$(basename "$1" .fun) \
 
 ```sh
 make && ./tests/run_fun_tests.sh        # roda tudo; termina com "Todos os testes passaram."
-./tests/run_fun_tests.sh | grep -c ok   # quantas verificações passaram (368)
+./tests/run_fun_tests.sh | grep -c ok   # quantas verificações passaram (369)
 ./tests/run_fun_tests.sh | grep FAIL    # deve ficar vazio
 ```
 
@@ -1486,7 +1487,7 @@ O script cria `asm/` com os `.s`, `.o`, executáveis e os programas gerados; ess
 
 **Passo 5 — extensões da atividade 10 e açúcar** (1 min): `./bin/fun --tree tests/fun_arvore_for.fun` e depois o `.core.fun` equivalente: mesma árvore. "É assim que testamos que o desaçucaramento está exato."
 
-**Passo 6 — testes** (30 s): `./tests/run_fun_tests.sh | tail -3` → `Todos os testes passaram.`; mencionar 368 verificações, o interpretador como oráculo e os testes de mutação.
+**Passo 6 — testes** (30 s): `./tests/run_fun_tests.sh | tail -3` → `Todos os testes passaram.`; mencionar 369 verificações, o interpretador como oráculo e os testes de mutação.
 
 **Plano B se algo falhar ao vivo:** tenha estes comandos já executados num segundo terminal (ou capturas de tela): `make`, `--tree` do crivo, o `.s` do `09`, o resultado dos testes. Se `as`/`ld` não estiverem no computador da apresentação, mostre o `--eval` e o `.s` (a geração de código funciona sem `as`).
 
@@ -1551,6 +1552,7 @@ O script cria `asm/` com os `.s`, `.o`, executáveis e os programas gerados; ess
 
 **Limitações assumidas (diga você antes que perguntem)**
 
+- **Pilha do programa compilado:** 8 MB por padrão. Recursão muito profunda (um milhão de níveis) ou muitos arrays locais grandes (por exemplo, `var a[1000]` numa função com 5000 níveis de recursão) terminam em *segmentation fault*, enquanto o `--eval` (que amplia a própria pilha) ainda funciona. `ulimit -s unlimited` no terminal contorna.
 - Divisão por zero não é tratada (SIGFPE); sem recursão mútua; sem `return` no meio; sem strings/`print`; arrays de tamanho fixo e sem passagem como parâmetro; mensagem de limites do assembly sem o nome do array.
 
 ---
@@ -1571,7 +1573,7 @@ O script cria `asm/` com os `.s`, `.o`, executáveis e os programas gerados; ess
 | Quadro de função | local `i`: `8*i(%rbp)`; parâmetro `j`: `8*L+16+8*j(%rbp)`; `L` = escalares + elementos de arrays |
 | Rótulos | `fun_<nome>`, `var_<nome>`, `Lfalso<n>`, `Lfim<n>`, `Linicio<n>` |
 | Verificação de índice | `cmp $0,%rax; jl erro_limite; cmp $N,%rax; jge erro_limite` |
-| Testes | 368 verificações: 116 (base) + 143 (açúcar) + 109 (arrays) |
+| Testes | 369 verificações: 117 (base) + 143 (açúcar) + 109 (arrays) |
 | Inválidos | 124 (46 base + 35 açúcar + 43 arrays) |
 | Aleatórios | 40 (base) + 40 pares (açúcar) + 40 (arrays), mais 600 sementes de estresse |
 | Mutação | 7 mutações em arrays (todas detectadas); 9 no açúcar (todas detectadas) |
