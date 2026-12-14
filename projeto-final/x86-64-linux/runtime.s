@@ -24,8 +24,8 @@ mark_neg:
   neg %rax
 
 loop_L0:
-  cqo
-  idiv %r8  
+  xor %rdx, %rdx
+  div %r8                 # sem sinal: -9223372036854775808 continua negativo apos o neg
   addb $0x30, %dl
   movb %dl, buffer(%rcx)
   dec %rcx

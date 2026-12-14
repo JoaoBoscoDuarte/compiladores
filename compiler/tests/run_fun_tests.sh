@@ -96,6 +96,8 @@ check_tree_eq() {
 
 # Exemplos do enunciado: abs, fib recursiva, f(x) com variaveis locais.
 check_valid tests/fun_minimo.fun 42
+# estouro ate o menor inteiro de 64 bits (imprime_num precisa dividir sem sinal)
+check_valid tests/fun_menor_inteiro.fun -9223372036854775808
 check_valid tests/fun_abs.fun 1705
 check_valid tests/fun_fib.fun 89
 check_valid tests/fun_locais_pdf.fun 131714583
