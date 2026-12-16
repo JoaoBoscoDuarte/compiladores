@@ -22,30 +22,37 @@
 static void ensure_big_stack(char* const argv[]) {
     const rlim_t want = rlim_t(1) << 30;
     struct rlimit rl;
+
     if (getrlimit(RLIMIT_STACK, &rl) != 0 || rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur >= want) {
         return;
     }
+
     rlim_t novo = (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= want) ? want : rl.rlim_max;
     if (novo > rl.rlim_cur) {
         rl.rlim_cur = novo;
+        
         if (setrlimit(RLIMIT_STACK, &rl) == 0) {
             execv("/proc/self/exe", argv);
         }
     }
 }
 
+// read_file lê o arquivo .fun inteiro e coloca o texto numa string, que depois vai para o léxico.
 static bool read_file(const std::string& path, std::string& content) {
     std::ifstream file(path);
+
     if (!file.is_open()) {
         std::cerr << "Error: Unable to open file " << path << std::endl;
         return false;
     }
+    
     std::ostringstream buffer;
     buffer << file.rdbuf();
     content = buffer.str();
     return true;
 }
 
+// helper para quando o compilador for usado de uma forma errada
 static void print_usage(const char* prog) {
     std::cerr << "Uso: " << prog << " [opcoes] <arquivo.fun>\n"
               << "Opcoes (combinaveis; sem opcoes equivale a --asm):\n"
@@ -54,6 +61,7 @@ static void print_usage(const char* prog) {
               << "  --eval    executa o programa e imprime o valor retornado\n"
               << "  --asm     gera o assembly x86-64 em asm/<nome>.s\n";
 }
+
 
 // Ponto de partida do compilador. argc = quantas palavras foram digitadas no
 // terminal; argv = a lista delas (argv[0] e o nome do proprio programa).
@@ -76,8 +84,10 @@ int main(int argc, char const* argv[]) {
             std::cerr << "Error: opcao desconhecida " << argv[i] << std::endl;
             print_usage(argv[0]);
             return 1;
+
         } else if (input_path.empty()) {
             input_path = argv[i];
+            
         } else {
             std::cerr << "Error: mais de um arquivo especificado" << std::endl;
             print_usage(argv[0]);

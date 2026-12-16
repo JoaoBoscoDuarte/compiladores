@@ -20,7 +20,7 @@ para x86-64/Linux, construído de forma incremental, uma atividade por vez
 - `projeto-final/` — entrega do Projeto Final (arrays de inteiros), autocontida
   como as `atvN/`; `compiler/` tem o mesmo código.
 - `docs/` — material de apoio que **não** faz parte de nenhuma entrega
-  (`ROTEIRO-APRESENTACAO.md`: roteiro da apresentação do projeto final;
+  (`apresentacao/`: slides e roteiro da apresentação do projeto final;
   `exemplos/`: programas `.fun` de demonstração, todos conferidos).
 - Raiz: `README.md` lista as pastas; `.gitignore` cobre os artefatos de build
   (`bin/`, `obj/`, `asm/`) de cada pasta e os `*.zip` — ao adicionar uma pasta
@@ -93,4 +93,4 @@ O professor usa checkpoints chamados "Marco N" (vídeo curto explicando
 conceitos, código e processo) e, no fim, uma apresentação do Projeto Final.
 Não exigem estrutura de pastas específica. O PDF do Marco geralmente é carregado
 na conversa, não fica no repo — leia-o antes de montar material. O roteiro da
-apresentação do Projeto Final está em `docs/ROTEIRO-APRESENTACAO.md`.
+apresentação do Projeto Final está em `docs/apresentacao/`.

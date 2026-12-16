@@ -4,7 +4,7 @@ Repositório da disciplina. O compilador é construído incrementalmente; cada
 pasta `atvN/` contém apenas o necessário para a entrega daquela atividade.
 
 - [`compiler/`](compiler) — o compilador atual (Fun com açúcar sintático e arrays), atualizado a cada atividade.
-- [`docs/`](docs) — material de apoio (roteiro da apresentação do Projeto Final); não faz parte das entregas.
+- [`docs/`](docs) — slides e roteiro da apresentação do Projeto Final (`docs/apresentacao/`) e programas de exemplo; não faz parte das entregas.
 - [`atv2/`](atv2) — Atividade 2: compilador CI, autocontido.
 - [`atv3/`](atv3) — Atividade 3: expressões aritméticas em assembly.
 - [`atv4/`](atv4) — Atividade 4: léxico/sintático/interpretador de EC1 (código em `compiler/`).
